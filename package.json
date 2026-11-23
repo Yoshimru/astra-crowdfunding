@@ -1,0 +1,28 @@
+{
+  "name": "astra-crowdfunding",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Многостраничная краудфандинговая платформа независимых творческих проектов",
+  "main": "app.js",
+  "scripts": {
+    "dev": "node --watch app.js",
+    "start": "node app.js",
+    "test": "node --test",
+    "check": "node --check app.js && node --check src/db/index.js && node --check src/db/SQLiteSessionStore.js && node --check src/middleware/auth.js && node --check src/repositories/projectRepository.js && node --check src/repositories/userRepository.js && node --check src/routes/admin.js && node --check src/routes/auth.js && node --check src/routes/pages.js && node --check src/utils/imageUploads.js && node --check public/js/main.js && node --check public/js/admin.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^12.4.1",
+    "compression": "^1.8.1",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "helmet": "^8.1.0",
+    "morgan": "^1.10.1",
+    "multer": "^2.5.0"
+  }
+}

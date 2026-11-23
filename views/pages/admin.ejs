@@ -1,0 +1,18 @@
+<%- include("../partials/head", { title, description, pageClass: "inner-page celestial-page admin-page" }) %>
+<%- include("../partials/header") %>
+<main id="main-content" class="admin-main celestial-stage" data-ambient-scene>
+  <%- include("../partials/celestial-background") %>
+  <div class="container admin-container">
+    <header class="admin-heading">
+      <div>
+        <p class="eyebrow">Управление платформой</p>
+        <h1>Админ-панель</h1>
+      </div>
+      <a class="button button-outline" href="/profile">Личный профиль</a>
+    </header>
+    <p class="admin-feedback" data-admin-feedback role="status" aria-live="polite" hidden></p>
+    <%- include("../partials/admin-content") %>
+  </div>
+</main>
+<script src="/js/admin.js?v=1" defer></script>
+<%- include("../partials/footer") %>

@@ -1,0 +1,6 @@
+<% if (Object.keys(fieldErrors).length) { %>
+  <div class="form-errors" id="form-errors" role="alert" tabindex="-1" data-form-errors aria-labelledby="form-errors-title">
+    <strong id="form-errors-title">Проверьте данные</strong>
+    <ul><% Object.entries(fieldErrors).forEach(([field, message]) => { %><li><a href="#<%= field %>"><%= message %></a></li><% }) %></ul>
+  </div>
+<% } %>

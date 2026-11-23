@@ -1,0 +1,27 @@
+<% const usesCreativePlaceholder = project.image_url === "/images/creative-placeholder"; %>
+<article class="project-card">
+  <a class="project-image <%= usesCreativePlaceholder ? `project-cover project-cover--${project.category_slug}` : '' %>" href="/projects/<%= project.slug %>" aria-label="<%= project.title %> <%= project.category_name %><%= project.featured ? ' В фокусе' : '' %> — открыть проект" data-title="<%= project.title %>">
+    <% if (!usesCreativePlaceholder) { %>
+      <img src="<%= project.image_url %>" alt="Обложка проекта <%= project.title %>" loading="lazy" width="900" height="600" />
+    <% } else { %>
+      <span class="project-cover-title"><%= project.title %></span>
+    <% } %>
+    <span class="project-image-labels">
+      <span class="project-tag"><%= project.category_name %></span>
+      <% if (project.featured) { %><span class="project-featured"><svg aria-hidden="true"><use href="#icon-spark" /></svg>В фокусе</span><% } %>
+    </span>
+  </a>
+  <div class="project-content">
+    <h3><a href="/projects/<%= project.slug %>"><%= project.title %></a></h3>
+    <p class="project-description"><%= project.excerpt %></p>
+    <div class="project-funding">
+      <div class="project-funding-heading"><strong><%= formatMoney(project.pledged_amount) %></strong><span><%= project.progress %>%</span></div>
+      <p class="project-funding-goal">из <%= formatMoney(project.goal_amount) %></p>
+      <div class="progress slim" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= project.progress %>" aria-label="Прогресс сбора проекта <%= project.title %>"><span style="--progress: <%= project.progress %>%"></span></div>
+      <div class="project-meta">
+        <span class="project-backers"><svg aria-hidden="true"><use href="#icon-users" /></svg><%= formatNumber(project.backers_count) %><span class="sr-only"> участников</span></span>
+        <span class="project-time<%= project.days_left <= 7 ? ' is-ending' : '' %>"><svg aria-hidden="true"><use href="#icon-clock" /></svg><%= project.days_left %> дн. осталось</span>
+      </div>
+    </div>
+  </div>
+</article>

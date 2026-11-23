@@ -1,0 +1,44 @@
+<%- include("../partials/head", { title, description, pageClass: "inner-page categories-page" }) %>
+<%- include("../partials/header") %>
+<main id="main-content">
+  <section class="directory-hero categories-directory" aria-labelledby="categories-title">
+    <div class="container">
+      <div class="directory-heading">
+        <div class="directory-copy">
+          <p class="eyebrow">Навигация по каталогу</p>
+          <h1 id="categories-title">Найдите направление<br />для своей идеи</h1>
+        </div>
+        <div class="directory-aside">
+          <p>От игр и настольных историй до авторского кино, дизайна и искусства — откройте проекты, которые хочется поддержать.</p>
+          <a class="text-link" href="/projects">Смотреть все проекты <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="category-explorer-section" aria-label="Направления проектов">
+    <div class="container category-explorer-layout">
+      <div class="category-explorer-list">
+        <div class="catalog-toolbar">
+          <div><p class="eyebrow">Все направления</p><h2>Что вас увлекает?</h2></div>
+        </div>
+        <nav class="category-explorer-grid" aria-label="Выбор направления">
+          <% categories.forEach((category, index) => { %>
+            <a class="category-explorer-link reveal" href="/projects?category=<%= category.slug %>">
+              <span class="category-explorer-number">0<%= index + 1 %></span>
+              <span class="category-explorer-copy"><strong><%= category.name %></strong><small><%= category.description %></small></span>
+              <span class="category-explorer-count"><%= category.projects_count %></span>
+              <svg aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </a>
+          <% }) %>
+        </nav>
+      </div>
+
+      <aside class="category-featured-project">
+        <p class="eyebrow">Проект в фокусе</p>
+        <%- include("../partials/project-card", { project: featuredProject }) %>
+      </aside>
+    </div>
+  </section>
+</main>
+<%- include("../partials/footer") %>

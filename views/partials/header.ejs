@@ -1,0 +1,47 @@
+<header class="site-header <%= currentPath === '/' ? '' : 'scrolled' %>" id="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/"><%- include("logo") %><span class="sr-only">На главную</span></a>
+
+    <nav class="desktop-nav" aria-label="Основная навигация">
+      <a class="<%= currentPath.startsWith('/projects') || currentPath === '/categories' ? 'active' : '' %>" href="/projects" <%- currentPath.startsWith('/projects') || currentPath === '/categories' ? 'aria-current="true"' : '' %>>Исследовать</a>
+      <a class="<%= currentPath === '/about' ? 'active' : '' %>" href="/about" <%- currentPath === '/about' ? 'aria-current="page"' : '' %>>О платформе</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-button search-open" type="button" aria-label="Открыть поиск"><svg aria-hidden="true"><use href="#icon-search" /></svg></button>
+      <% if (currentUser) { %>
+        <% if (currentUser.role === "admin") { %>
+          <a class="account-link <%= currentPath === '/admin' ? 'active' : '' %>" href="/admin">Админка</a>
+        <% } %>
+        <a class="account-link <%= currentPath === '/profile' ? 'active' : '' %>" href="/profile" aria-label="Личный профиль: <%= currentUser.display_name %>" <%- currentPath === '/profile' ? 'aria-current="page"' : '' %>><svg aria-hidden="true"><use href="#icon-user" /></svg><span class="account-name"><%= currentUser.display_name %></span></a>
+        <form class="logout-form" action="/logout" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button class="button button-outline login-button" type="submit">Выйти</button>
+        </form>
+      <% } else { %>
+        <a class="header-register" href="/register">Регистрация</a>
+        <a class="button button-outline login-button" href="/login">Войти</a>
+      <% } %>
+      <button class="icon-button menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu">
+        <svg class="menu-icon" aria-hidden="true"><use href="#icon-menu" /></svg>
+        <svg class="close-icon" aria-hidden="true"><use href="#icon-close" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Мобильная навигация">
+    <a href="/projects" <%- currentPath.startsWith('/projects') ? 'aria-current="true"' : '' %>>Исследовать проекты</a>
+    <a href="/categories" <%- currentPath === '/categories' ? 'aria-current="page"' : '' %>>Все направления</a>
+    <a href="/about" <%- currentPath === '/about' ? 'aria-current="page"' : '' %>>О платформе</a>
+    <% if (currentUser) { %>
+      <% if (currentUser.role === "admin") { %><a href="/admin" <%- currentPath === '/admin' ? 'aria-current="page"' : '' %>>Админ-панель</a><% } %>
+      <a href="/profile" <%- currentPath === '/profile' ? 'aria-current="page"' : '' %>>Личный профиль</a>
+      <span class="mobile-account">Вы вошли как <strong><%= currentUser.display_name %></strong></span>
+      <form class="logout-form" action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button class="button button-outline" type="submit">Выйти</button></form>
+    <% } else { %>
+      <a href="/register">Регистрация</a>
+      <a class="button button-outline" href="/login">Войти</a>
+    <% } %>
+  </nav>
+</header>
+<%- include("search-dialog") %>

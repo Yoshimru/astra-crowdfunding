@@ -1,0 +1,155 @@
+<%
+  const selectedCategory = categories.find((category) => category.slug === filters.category);
+  const totalProjects = categories.reduce((total, category) => total + category.projects_count, 0);
+  const sortLabels = {
+    recommended: "Рекомендуемые",
+    new: "Сначала новые",
+    popular: "Популярные",
+    funded: "Ближе к цели",
+    ending: "Скоро завершатся",
+  };
+  const filterCount = Number(Boolean(filters.query)) + Number(Boolean(filters.category)) + Number(filters.sort !== "recommended");
+  const pageNumbers = [];
+  if (pagination.totalPages > 0) {
+    const visiblePages = new Set([1, pagination.totalPages]);
+    for (let pageNumber = Math.max(1, pagination.currentPage - 1); pageNumber <= Math.min(pagination.totalPages, pagination.currentPage + 1); pageNumber += 1) {
+      visiblePages.add(pageNumber);
+    }
+    pageNumbers.push(...visiblePages);
+    pageNumbers.sort((first, second) => first - second);
+  }
+  const projectWord = (count) => {
+    if (count % 100 >= 11 && count % 100 <= 14) return "проектов";
+    if (count % 10 === 1) return "проект";
+    return count % 10 >= 2 && count % 10 <= 4 ? "проекта" : "проектов";
+  };
+  const catalogUrl = (changes = {}) => {
+    const values = { q: filters.query, category: filters.category, sort: filters.sort, ...changes };
+    const params = new URLSearchParams();
+    Object.entries(values).forEach(([key, value]) => {
+      if (value && !(key === "sort" && value === "recommended")) params.set(key, value);
+    });
+    return params.size ? `/projects?${params.toString()}` : "/projects";
+  };
+%>
+<%- include("../partials/head", { title, description, pageClass: "inner-page projects-page" }) %>
+<%- include("../partials/header") %>
+<main id="main-content">
+  <section class="projects-catalog" aria-labelledby="catalog-heading">
+    <div class="container projects-browser">
+      <aside class="projects-filter-sidebar">
+        <form class="project-filters" action="/projects" method="get" aria-label="Фильтры проектов">
+          <div class="filter-search">
+            <label for="catalog-search">Поиск по проектам</label>
+            <div class="filter-input-wrap">
+              <svg aria-hidden="true"><use href="#icon-search" /></svg>
+              <input id="catalog-search" name="q" type="search" value="<%= filters.query %>" placeholder="Название или идея" maxlength="100" />
+            </div>
+          </div>
+
+          <details class="filter-details" data-responsive-filters open>
+            <summary class="filter-sidebar-heading">
+              <span class="filter-heading-icon"><svg aria-hidden="true"><use href="#icon-filter" /></svg></span>
+              <span class="filter-heading-text"><strong>Фильтры</strong><small>Направление и порядок</small></span>
+              <% if (filterCount) { %><span class="filter-count"><%= filterCount %><span class="sr-only"> применено</span></span><% } %>
+              <svg class="filter-disclosure-icon" aria-hidden="true"><use href="#icon-chevron" /></svg>
+            </summary>
+
+            <div class="filter-details-content">
+              <fieldset class="project-filter-block category-filter-options">
+                <legend>Направление</legend>
+                <div class="category-options-list">
+                  <label class="filter-option">
+                    <input type="radio" name="category" value="" <%= !filters.category ? 'checked' : '' %> />
+                    <span>Все направления</span>
+                    <small><%= formatNumber(totalProjects) %></small>
+                  </label>
+                  <% categories.forEach((category) => { %>
+                    <label class="filter-option">
+                      <input type="radio" name="category" value="<%= category.slug %>" <%= filters.category === category.slug ? 'checked' : '' %> />
+                      <span><%= category.name %></span>
+                      <small><%= formatNumber(category.projects_count) %></small>
+                    </label>
+                  <% }) %>
+                </div>
+              </fieldset>
+
+              <div class="project-filter-block sort-filter-block">
+                <label for="sort-filter">Сортировка</label>
+                <div class="filter-select-wrap">
+                  <select id="sort-filter" name="sort">
+                    <% Object.entries(sortLabels).forEach(([value, label]) => { %>
+                      <option value="<%= value %>" <%= filters.sort === value ? 'selected' : '' %>><%= label %></option>
+                    <% }) %>
+                  </select>
+                  <svg aria-hidden="true"><use href="#icon-chevron" /></svg>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="project-filter-actions">
+            <button class="button button-gold" type="submit">Показать проекты <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+            <% if (filterCount) { %><a class="filter-reset" href="/projects">Сбросить все фильтры</a><% } %>
+          </div>
+        </form>
+      </aside>
+
+      <div class="projects-results">
+        <div class="catalog-toolbar">
+          <div>
+            <p class="eyebrow"><%= filters.query ? 'По вашему запросу' : (selectedCategory ? 'Выбранное направление' : 'Открывайте и поддерживайте') %></p>
+            <h2 id="catalog-heading"><%= selectedCategory ? selectedCategory.name : (filters.query ? 'Результаты поиска' : 'Исследуйте идеи') %></h2>
+          </div>
+          <p class="projects-result-count"><strong><%= formatNumber(pagination.totalItems) %></strong> <span><%= projectWord(pagination.totalItems) %></span></p>
+        </div>
+
+        <% if (filterCount) { %>
+          <nav class="active-filters" aria-label="Применённые фильтры">
+            <span class="active-filters-label">Вы выбрали:</span>
+            <% if (filters.query) { %>
+              <a class="active-filter-pill" href="<%= catalogUrl({ q: '' }) %>" aria-label="Поиск: «<%= filters.query %>» — убрать поисковый запрос" title="<%= filters.query %>"><span>Поиск: «<%= filters.query %>»</span><svg aria-hidden="true"><use href="#icon-close" /></svg></a>
+            <% } %>
+            <% if (selectedCategory) { %>
+              <a class="active-filter-pill" href="<%= catalogUrl({ category: '' }) %>" aria-label="Убрать фильтр: <%= selectedCategory.name %>"><span><%= selectedCategory.name %></span><svg aria-hidden="true"><use href="#icon-close" /></svg></a>
+            <% } %>
+            <% if (filters.sort !== 'recommended') { %>
+              <a class="active-filter-pill" href="<%= catalogUrl({ sort: 'recommended' }) %>" aria-label="<%= sortLabels[filters.sort] || 'Сортировка' %> — убрать выбранную сортировку"><span><%= sortLabels[filters.sort] || 'Сортировка' %></span><svg aria-hidden="true"><use href="#icon-close" /></svg></a>
+            <% } %>
+            <a class="filter-reset" href="/projects">Сбросить всё</a>
+          </nav>
+        <% } %>
+
+        <% if (projects.length) { %>
+          <div class="projects-grid catalog-grid">
+            <% projects.forEach((project) => { %><%- include("../partials/project-card", { project }) %><% }) %>
+          </div>
+        <% } else { %>
+          <div class="empty-state">
+            <span class="empty-state-icon"><svg aria-hidden="true"><use href="#icon-search" /></svg></span>
+            <h2>Пока ничего не найдено</h2>
+            <p>Попробуйте изменить запрос или выбрать другое направление.</p>
+            <a class="button button-outline" href="/projects">Посмотреть все проекты</a>
+          </div>
+        <% } %>
+
+        <% if (pagination.totalPages > 1) { %>
+          <nav class="catalog-pagination" aria-label="Страницы каталога">
+            <% if (pagination.currentPage > 1) { %>
+              <a class="catalog-pagination-arrow" href="<%= catalogUrl({ page: pagination.currentPage - 1 }) %>" aria-label="Предыдущая страница"><svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+            <% } %>
+            <% let previousPageNumber = 0; pageNumbers.forEach((pageNumber) => { %>
+              <% if (previousPageNumber && pageNumber - previousPageNumber > 1) { %><span class="catalog-pagination-ellipsis" aria-hidden="true">…</span><% } %>
+              <a href="<%= catalogUrl({ page: pageNumber }) %>" <%- pageNumber === pagination.currentPage ? 'aria-current="page"' : '' %> aria-label="Страница <%= pageNumber %>"><%= pageNumber %></a>
+              <% previousPageNumber = pageNumber; %>
+            <% }) %>
+            <% if (pagination.currentPage < pagination.totalPages) { %>
+              <a class="catalog-pagination-arrow catalog-pagination-next" href="<%= catalogUrl({ page: pagination.currentPage + 1 }) %>" aria-label="Следующая страница"><svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+            <% } %>
+          </nav>
+        <% } %>
+      </div>
+    </div>
+  </section>
+</main>
+<%- include("../partials/footer") %>

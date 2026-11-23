@@ -1,0 +1,75 @@
+<div class="black-hole" aria-hidden="true">
+  <span class="gravity-halo"></span>
+  <svg class="gravity-map" viewBox="0 0 800 800" fill="none" focusable="false">
+    <defs>
+      <linearGradient id="gravity-gold" x1="100" y1="180" x2="720" y2="620" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#d4b872" stop-opacity="0" />
+        <stop offset="0.48" stop-color="#ead393" stop-opacity="0.55" />
+        <stop offset="1" stop-color="#85c9ae" stop-opacity="0.08" />
+      </linearGradient>
+      <linearGradient id="gravity-light" x1="104" y1="475" x2="718" y2="325" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#85c9ae" stop-opacity="0" />
+        <stop offset="0.18" stop-color="#85c9ae" stop-opacity="0.48" />
+        <stop offset="0.38" stop-color="#d4b872" stop-opacity="0.88" />
+        <stop offset="0.54" stop-color="#fff1bf" />
+        <stop offset="0.72" stop-color="#ead393" stop-opacity="0.72" />
+        <stop offset="1" stop-color="#d4b872" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="gravity-lens" x1="246" y1="230" x2="558" y2="390" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#85c9ae" stop-opacity="0.08" />
+        <stop offset="0.28" stop-color="#d4b872" stop-opacity="0.55" />
+        <stop offset="0.48" stop-color="#fff1bf" stop-opacity="0.94" />
+        <stop offset="0.7" stop-color="#d4b872" stop-opacity="0.35" />
+        <stop offset="1" stop-color="#85c9ae" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <ellipse cx="400" cy="400" rx="308" ry="222" transform="rotate(-19 400 400)" stroke="url(#gravity-gold)" stroke-width="0.8" />
+    <ellipse cx="400" cy="400" rx="350" ry="284" transform="rotate(-19 400 400)" stroke="#85c9ae" stroke-opacity="0.08" stroke-dasharray="2 12" />
+    <path d="M724 248C762 422 663 655 419 648C175 641 144 443 265 332C352 252 483 307 478 410" stroke="url(#gravity-gold)" stroke-width="0.9" />
+    <path d="M137 583C23 443 118 158 353 155C570 152 671 357 548 483C462 571 326 490 333 392" stroke="url(#gravity-gold)" stroke-width="0.7" />
+    <g fill="#ead393" fill-opacity="0.5">
+      <circle cx="176" cy="264" r="1.8" /><circle cx="665" cy="229" r="1.4" />
+      <circle cx="685" cy="528" r="1.6" /><circle cx="279" cy="665" r="1.2" />
+    </g>
+  </svg>
+  <div class="accretion-plane">
+    <span class="accretion-glow"></span>
+    <span class="accretion-flow"></span>
+    <span class="accretion-bands"></span>
+    <span class="accretion-flow accretion-flow--fine"></span>
+  </div>
+  <svg class="accretion-back" viewBox="0 0 800 800" fill="none" focusable="false">
+    <path class="accretion-lens-glow" d="M246 398C223 182 523 175 558 371" stroke="url(#gravity-lens)" stroke-width="22" />
+    <path class="accretion-lens" d="M246 398C223 182 523 175 558 371" stroke="url(#gravity-lens)" stroke-width="7" />
+    <path d="M246 398C223 182 523 175 558 371" stroke="url(#gravity-lens)" stroke-width="1.6" />
+    <path d="M234 397C209 165 536 154 572 367" stroke="url(#gravity-gold)" stroke-width="0.8" />
+  </svg>
+  <span class="photon-ring"></span>
+  <div class="gravity-particles">
+    <% for (let index = 0; index < 42; index += 1) {
+      const cycle = 8.8 + (index % 6) * 0.85;
+    %>
+      <span class="particle-track" style="--particle-angle: <%= (index * 137.5) % 360 %>deg; --particle-radius: <%= 39 + (index % 7) * 1.4 %>%; --particle-cycle: <%= cycle.toFixed(2) %>s; --particle-delay: <%= -((index * 0.79) % cycle).toFixed(2) %>s; --particle-size: <%= (1.2 + (index % 4) * 0.4).toFixed(1) %>px; --particle-tail: <%= 5 + (index % 5) * 2 %>px;">
+        <span class="gravity-particle<%= index % 3 === 0 ? ' gravity-particle--emerald' : '' %>"></span>
+      </span>
+    <% } %>
+  </div>
+  <div class="infall-field">
+    <% for (const theme of ["Игры", "Искусство", "Дизайн", "Комиксы", "Кино", "Музыка", "Книги", "Технологии"]) { %>
+      <span class="infall-theme"><span class="infall-label"><%= theme %></span></span>
+    <% } %>
+  </div>
+  <span class="event-horizon"></span>
+  <div class="accretion-plane accretion-plane--front">
+    <span class="accretion-flow"></span>
+    <span class="accretion-bands"></span>
+    <span class="accretion-flow accretion-flow--fine"></span>
+  </div>
+  <svg class="accretion-front" viewBox="0 0 800 800" fill="none" focusable="false">
+    <path class="accretion-flare" d="M104 475C232 530 571 442 718 325" stroke="url(#gravity-light)" stroke-width="32" />
+    <path class="accretion-ribbon" d="M104 475C232 530 571 442 718 325" stroke="url(#gravity-light)" stroke-width="12" />
+    <path d="M104 475C232 530 571 442 718 325" stroke="url(#gravity-light)" stroke-width="2.4" />
+    <path d="M116 487C251 537 580 443 704 341" stroke="url(#gravity-gold)" stroke-width="1.2" />
+    <path d="M141 496C296 532 569 451 686 358" stroke="url(#gravity-light)" stroke-width="0.7" />
+  </svg>
+</div>

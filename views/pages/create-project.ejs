@@ -1,0 +1,24 @@
+<%- include("../partials/head", { title, description, pageClass: "inner-page" }) %>
+<%- include("../partials/header") %>
+<main id="main-content">
+  <%- include("../partials/page-hero", { eyebrow: "Для независимых авторов", heading: "Запустить проект", intro: "Расскажите о своей идее — от игры или комикса до фильма, предметного дизайна и настольной игры." }) %>
+  <section class="form-section"><div class="container form-layout">
+    <form class="project-form" action="/developers/create" method="post" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <% if (errors.length) { %><div class="form-errors" role="alert" tabindex="-1"><strong>Проверьте данные</strong><ul><% errors.forEach((error) => { %><li><%= error %></li><% }) %></ul></div><% } %>
+      <div class="form-section-heading"><span>01</span><div><h2>Основа проекта</h2><p>Название, направление и краткий питч.</p></div></div>
+      <div class="field"><label for="title">Название проекта</label><input id="title" name="title" required minlength="3" maxlength="80" value="<%= values.title || '' %>" /></div>
+      <div class="field"><label for="subtitle">Короткий слоган</label><input id="subtitle" name="subtitle" maxlength="120" value="<%= values.subtitle || '' %>" /></div>
+      <div class="form-row"><div class="field"><label for="categoryId">Направление</label><select id="categoryId" name="categoryId" required><option value="">Выберите направление</option><% categories.forEach((category) => { %><option value="<%= category.id %>" <%= Number(values.categoryId) === category.id ? 'selected' : '' %>><%= category.name %></option><% }) %></select></div><div class="field"><label for="platform">Формат проекта</label><input id="platform" name="platform" placeholder="Например, короткий метр или печатный выпуск" value="<%= values.platform || '' %>" /></div></div>
+      <div class="field"><label for="excerpt">Описание для карточки</label><textarea id="excerpt" name="excerpt" required minlength="20" maxlength="220" rows="3"><%= values.excerpt || '' %></textarea><small>20–220 символов</small></div>
+      <div class="form-section-heading"><span>02</span><div><h2>История и сбор</h2><p>Объясните идею и укажите необходимую сумму.</p></div></div>
+      <div class="field"><label for="description">Полное описание</label><textarea id="description" name="description" required minlength="60" maxlength="3000" rows="8"><%= values.description || '' %></textarea><small>60–3000 символов</small></div>
+      <div class="field"><label for="goalAmount">Цель сбора, ₽</label><input id="goalAmount" name="goalAmount" type="number" min="50000" max="100000000" step="1000" required value="<%= values.goalAmount || '' %>" /></div>
+      <div class="field"><label for="coverFile">Обложка проекта</label><input id="coverFile" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" /><small>JPG, PNG или WebP, до 5 МБ. Если файл не выбран, будет использована обложка ASTRA.</small></div>
+      <div class="field"><label for="imageUrl">Или ссылка на обложку</label><input id="imageUrl" name="imageUrl" type="url" placeholder="https://example.com/project-cover.jpg" value="<%= values.imageUrl || '' %>" /><small>Файл, если выбран, имеет приоритет над ссылкой.</small></div>
+      <button class="button button-gold" type="submit">Опубликовать проект <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+    </form>
+    <aside class="form-aside"><div class="sticky-note"><p class="eyebrow">Перед публикацией</p><h2>Хороший питч отвечает на три вопроса</h2><ol><li>Что делает вашу идею особенной?</li><li>Для кого вы её создаёте?</li><li>На что именно пойдут средства?</li></ol></div></aside>
+  </div></section>
+</main>
+<%- include("../partials/footer") %>

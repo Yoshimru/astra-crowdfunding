@@ -1,0 +1,49 @@
+<%- include("../partials/head", { title, description, pageClass: "inner-page celestial-page auth-page register-page" }) %>
+<%- include("../partials/header") %>
+<main id="main-content" class="auth-main celestial-stage" data-ambient-scene>
+  <%- include("../partials/celestial-background") %>
+  <div class="container auth-layout">
+    <%- include("../partials/auth-scene", { mode: "register" }) %>
+    <section class="auth-card auth-form-card scene-enter" aria-labelledby="register-title">
+      <p class="auth-card-eyebrow"><svg aria-hidden="true"><use href="#icon-spark" /></svg>Начало вашей истории</p>
+      <h1 id="register-title">Создать аккаунт</h1>
+      <p class="auth-card-copy">Поддерживайте независимых авторов и запускайте собственные проекты.</p>
+      <%- include("../partials/form-errors", { fieldErrors }) %>
+      <form class="auth-form" action="/register" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <input type="hidden" name="next" value="<%= nextPath %>" />
+        <div class="field">
+          <label for="displayName">Имя</label>
+          <input id="displayName" name="displayName" autocomplete="name" required minlength="2" maxlength="50" value="<%= values.displayName || '' %>" <%- fieldErrors.displayName ? 'aria-invalid="true" aria-describedby="displayName-error"' : '' %> />
+          <% if (fieldErrors.displayName) { %><small class="field-error" id="displayName-error"><%= fieldErrors.displayName %></small><% } %>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="<%= values.email || '' %>" <%- fieldErrors.email ? 'aria-invalid="true" aria-describedby="email-error"' : '' %> />
+          <% if (fieldErrors.email) { %><small class="field-error" id="email-error"><%= fieldErrors.email %></small><% } %>
+        </div>
+        <div class="field">
+          <label for="password">Пароль</label>
+          <div class="password-input">
+            <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="password-hint<%= fieldErrors.password ? ' password-error' : '' %>" <%- fieldErrors.password ? 'aria-invalid="true"' : '' %> />
+            <button class="password-toggle" type="button" data-password-toggle="password" aria-controls="password" aria-label="Показывать пароль" aria-pressed="false" title="Показать пароль" hidden><svg aria-hidden="true"><use href="#icon-eye" /></svg></button>
+          </div>
+          <small id="password-hint">8–72 символа, буквы и хотя бы одна цифра.</small>
+          <% if (fieldErrors.password) { %><small class="field-error" id="password-error"><%= fieldErrors.password %></small><% } %>
+        </div>
+        <div class="field">
+          <label for="passwordConfirm">Повторите пароль</label>
+          <div class="password-input">
+            <input id="passwordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" required maxlength="72" <%- fieldErrors.passwordConfirm ? 'aria-invalid="true" aria-describedby="passwordConfirm-error"' : '' %> />
+            <button class="password-toggle" type="button" data-password-toggle="passwordConfirm" aria-controls="passwordConfirm" aria-label="Показывать повтор пароля" aria-pressed="false" title="Показать повтор пароля" hidden><svg aria-hidden="true"><use href="#icon-eye" /></svg></button>
+          </div>
+          <% if (fieldErrors.passwordConfirm) { %><small class="field-error" id="passwordConfirm-error"><%= fieldErrors.passwordConfirm %></small><% } %>
+        </div>
+        <button class="button button-gold" type="submit">Создать аккаунт <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+      </form>
+      <p class="auth-switch">Уже с нами? <a href="/login<%= nextPath !== '/profile' ? `?next=${encodeURIComponent(nextPath)}` : '' %>">Войти в аккаунт</a></p>
+    </section>
+  </div>
+  <div class="container auth-utilities"><a class="text-link" href="/projects"><svg class="arrow-back" aria-hidden="true"><use href="#icon-arrow" /></svg>Вернуться к проектам</a><%- include("../partials/motion-toggle") %></div>
+</main>
+<%- include("../partials/footer") %>

@@ -1,0 +1,21 @@
+<%- include("../partials/head", { title, description, pageClass: "home-page home-minimal" }) %>
+<%- include("../partials/header") %>
+<main id="main-content">
+  <section class="hero" id="top" aria-labelledby="hero-title" data-ambient-scene>
+    <%- include("../partials/celestial-background") %>
+    <div class="ornament ornament-left" aria-hidden="true"></div>
+    <%- include("../partials/black-hole") %>
+    <div class="container hero-content scene-enter">
+      <p class="eyebrow">Краудфандинг независимых идей</p>
+      <h1 id="hero-title">Дайте идее <br />найти свой <br />мир</h1>
+      <p class="hero-copy">Игры, искусство, дизайн и истории. <br />Поддерживайте то, чего ещё нет.</p>
+      <a class="button button-gold" href="/projects">Исследовать проекты <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+      <div class="hero-secondary-links">
+        <a href="/categories">Исследовать направления</a>
+        <% if (currentUser && currentUser.role === "creator") { %><a href="/developers/create">Запустить свой проект</a><% } else if (currentUser && currentUser.role === "user") { %><a href="/profile#creator-application">Стать автором</a><% } else if (!currentUser) { %><a href="/register">Стать автором</a><% } %>
+      </div>
+    </div>
+    <div class="container hero-utilities"><%- include("../partials/motion-toggle") %></div>
+  </section>
+</main>
+<%- include("../partials/scripts") %>

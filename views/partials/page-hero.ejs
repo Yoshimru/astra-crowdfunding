@@ -1,0 +1,14 @@
+<section class="page-hero">
+  <div class="page-hero-system" aria-hidden="true">
+    <span class="page-system-ring ring-alpha"></span>
+    <span class="page-system-ring ring-beta"></span>
+    <span class="page-system-core"></span>
+    <span class="page-system-star star-alpha"></span>
+    <span class="page-system-star star-beta"></span>
+  </div>
+  <div class="container page-hero-content reveal">
+    <% if (typeof eyebrow !== "undefined" && eyebrow) { %><p class="eyebrow"><%= eyebrow %></p><% } %>
+    <h1><%= heading %></h1>
+    <% if (typeof intro !== "undefined" && intro) { %><p><%= intro %></p><% } %>
+  </div>
+</section>

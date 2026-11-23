@@ -1,0 +1,15 @@
+<aside class="auth-scene scene-enter" aria-label="Сообщество ASTRA">
+  <p class="eyebrow">На одной орбите с идеями</p>
+  <% if (mode === 'register') { %>
+    <p class="auth-scene-title">Каждая идея <span>начинается с вас.</span></p>
+    <p class="auth-scene-copy">Станьте частью сообщества, которое помогает независимым замыслам обрести свой мир.</p>
+  <% } else { %>
+    <p class="auth-scene-title">Хорошие идеи <span>ждут вас здесь.</span></p>
+    <p class="auth-scene-copy">Вернитесь к любимым направлениям, поддержите автора или сделайте первый шаг к своему проекту.</p>
+  <% } %>
+  <div class="auth-orbit"><%- include("orbital-figure") %></div>
+  <ul class="auth-benefits">
+    <li><svg aria-hidden="true"><use href="#icon-spark" /></svg>Находите то, во что хочется верить</li>
+    <li><svg aria-hidden="true"><use href="#icon-orbit" /></svg>Давайте жизнь собственным идеям</li>
+  </ul>
+</aside>

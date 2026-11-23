@@ -1,0 +1,14 @@
+<div class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="search-title" hidden>
+  <div class="search-backdrop"></div>
+  <div class="search-panel">
+    <div class="search-panel-heading">
+        <div><span class="eyebrow">Поиск по каталогу</span><h2 id="search-title">Что вы хотите найти?</h2></div>
+      <button class="icon-button search-close" type="button" aria-label="Закрыть поиск"><svg><use href="#icon-close" /></svg></button>
+    </div>
+    <form class="search-form" action="/projects" method="get">
+      <label class="sr-only" for="site-search">Название, направление или автор</label>
+      <input id="site-search" name="q" type="search" placeholder="Название, направление или автор" />
+      <button class="button button-gold" type="submit">Найти</button>
+    </form>
+  </div>
+</div>
