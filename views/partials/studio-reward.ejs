@@ -1,0 +1,36 @@
+<%
+  const prefix = `reward-${row.index}`;
+  const titleId = `${prefix}-title`;
+  const amountId = `${prefix}-amount`;
+  const descriptionId = `${prefix}-description`;
+  const deliveryId = `${prefix}-estimated_delivery`;
+%>
+<div class="studio-reward" role="group" aria-labelledby="<%= prefix %>-heading" data-reward-index="<%= row.index %>">
+  <div class="studio-reward-header">
+    <h3 id="<%= prefix %>-heading">Награда <span data-reward-number><%= number %></span></h3>
+    <button class="studio-reward-remove" type="button" aria-label="Удалить награду <%= number %>" data-reward-remove hidden><svg aria-hidden="true"><use href="#icon-close" /></svg> Удалить</button>
+  </div>
+  <div class="studio-fields">
+    <div class="studio-field">
+      <label for="<%= titleId %>">Название награды <span aria-hidden="true">*</span></label>
+      <input id="<%= titleId %>" name="<%= titleId %>" maxlength="100" required placeholder="Например, артбук" value="<%= row.title || '' %>" <%- fieldAttributes(titleId) %> />
+      <% if (fieldErrors[titleId]) { %><small class="field-error" id="<%= titleId %>-error"><%= fieldErrors[titleId] %></small><% } %>
+    </div>
+    <div class="studio-field">
+      <label for="<%= amountId %>">Сумма вклада, ₽ <span aria-hidden="true">*</span></label>
+      <input id="<%= amountId %>" name="<%= amountId %>" maxlength="9" inputmode="numeric" pattern="[0-9]+" required placeholder="Например, 750" value="<%= row.amount || '' %>" <%- fieldAttributes(amountId, `${amountId}-hint`) %> />
+      <small id="<%= amountId %>-hint">От 1 до 100 000 000 ₽, без пробелов.</small>
+      <% if (fieldErrors[amountId]) { %><small class="field-error" id="<%= amountId %>-error"><%= fieldErrors[amountId] %></small><% } %>
+    </div>
+    <div class="studio-field studio-field-wide">
+      <label for="<%= descriptionId %>">Что входит в награду <span aria-hidden="true">*</span></label>
+      <textarea id="<%= descriptionId %>" name="<%= descriptionId %>" rows="3" maxlength="1000" required <%- fieldAttributes(descriptionId) %>><%= row.description || '' %></textarea>
+      <% if (fieldErrors[descriptionId]) { %><small class="field-error" id="<%= descriptionId %>-error"><%= fieldErrors[descriptionId] %></small><% } %>
+    </div>
+    <div class="studio-field studio-field-wide">
+      <label for="<%= deliveryId %>">Срок доставки <span aria-hidden="true">*</span></label>
+      <input id="<%= deliveryId %>" name="<%= deliveryId %>" maxlength="100" required placeholder="Например, через месяц после сбора" value="<%= row.estimated_delivery || '' %>" <%- fieldAttributes(deliveryId) %> />
+      <% if (fieldErrors[deliveryId]) { %><small class="field-error" id="<%= deliveryId %>-error"><%= fieldErrors[deliveryId] %></small><% } %>
+    </div>
+  </div>
+</div>

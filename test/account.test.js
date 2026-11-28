@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -28,6 +29,7 @@ app.use((req, res, next) => {
 });
 app.use(verifyCsrf);
 app.use(require("../src/routes/auth"));
+app.use("/projects", require("../src/routes/projects"));
 app.use(require("../src/routes/pages"));
 app.use((error, _req, res, _next) => res.status(error.status || 500).send(error.message));
 
@@ -60,10 +62,18 @@ function browserSession() {
   };
 }
 
+function formValue(html, name) {
+  const match = html.match(new RegExp(`name="${name}" value="([^"]+)"`));
+  assert.ok(match, `The form must expose the ${name} field.`);
+  return match[1];
+}
+
 function csrf(html) {
-  const token = html.match(/name="_csrf" value="([^"]+)"/);
-  assert.ok(token, "The page must expose its CSRF token through the form.");
-  return token[1];
+  return formValue(html, "_csrf");
+}
+
+function checkoutFields(html) {
+  return Object.fromEntries(["_csrf", "paymentId", "signature", "rewardId", "quotedAmount"].map((name) => [name, formValue(html, name)]));
 }
 
 const account = browserSession();
@@ -98,7 +108,7 @@ test("registration opens the real private profile without showing other creators
   assert.match(profile.html, /href="#creator-application" data-profile-tab-select="account"/);
   assert.doesNotMatch(profile.html, /id="profile-projects-panel"[^>]*hidden/);
   assert.doesNotMatch(profile.html, /id="profile-account-panel"[^>]*hidden/);
-  assert.doesNotMatch(profile.html, /echoes-of-astralis|password_hash|AstraTest123/);
+  assert.doesNotMatch(profile.html, /ash-oath|password_hash|AstraTest123/);
 });
 
 test("profile name updates are validated, CSRF-protected and scoped to the signed-in user", async () => {
@@ -139,17 +149,20 @@ test("profile projects and funding totals belong only to the current creator", a
   };
   const own = projects.createProject({ ...project, slug: "my-profile-project", ownerId: user.id });
   const theirs = projects.createProject({ ...project, slug: "another-profile-project", ownerId: other.id });
-  projects.backProject(own.id, other.id, 2500);
-  projects.backProject(theirs.id, user.id, 500);
-  projects.backProject(theirs.id, user.id, 1000);
+  const pay = (entry, backer, reward) => projects.completeDemoPayment({
+    projectId: entry.id, userId: backer.id, rewardId: reward.id, quotedAmount: reward.amount, paymentId: randomUUID(),
+  });
+  assert.equal(pay(own, other, own.rewards[1]), "paid");
+  assert.equal(pay(theirs, user, theirs.rewards[0]), "paid");
+  assert.equal(pay(theirs, user, theirs.rewards[1]), "paid");
   users.promoteToCreator(user.id);
 
   const response = await account("/profile?userId=" + other.id);
   assert.match(response.html, /my-profile-project/);
-  assert.doesNotMatch(response.html, /another-profile-project|echoes-of-astralis/);
+  assert.doesNotMatch(response.html, /another-profile-project|ash-oath/);
   assert.match(response.html, /Автор/);
   assert.match(response.html, /Вкладов в проекты<\/dt><dd>2<\/dd>/);
-  assert.ok(response.html.includes(formatMoney(2500)));
+  assert.ok(response.html.includes(formatMoney(own.rewards[1].amount)));
   assert.equal(projects.getProjectById(own.id).backers_count, 1);
   assert.equal(projects.getProjectById(theirs.id).backers_count, 1);
   assert.deepEqual(projects.getProjectsByOwner(user.id).map((entry) => entry.slug), ["my-profile-project"]);
@@ -202,6 +215,140 @@ test("a default login returns to the profile and logout removes its access", asy
   const privatePage = await guest("/profile");
   assert.equal(privatePage.status, 302);
   assert.equal(privatePage.location, "/login?next=%2Fprofile");
+});
+
+test("demo checkout returns to the selected reward after login and only a confirmed POST registers a contribution", async () => {
+  const project = projects.getProjectBySlug("whale-post");
+  const reward = project.rewards[0];
+  const projectUrl = `/projects/${project.slug}`;
+  const checkoutUrl = `${projectUrl}/checkout`;
+  const selectionUrl = `${checkoutUrl}?reward=${reward.id}`;
+  const backer = browserSession();
+
+  const detail = await backer(projectUrl);
+  assert.match(detail.html, new RegExp(`href="${checkoutUrl}\\?reward=${reward.id}"`));
+  assert.doesNotMatch(detail.html, /\/back"/);
+  const redirect = await backer(selectionUrl);
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.location, `/login?next=${encodeURIComponent(selectionUrl)}`);
+
+  const login = await backer(redirect.location);
+  const signedIn = await backer("/login", {
+    _csrf: csrf(login.html), email: credentials.email, password: credentials.password, next: formValue(login.html, "next"),
+  });
+  assert.equal(signedIn.status, 303);
+  assert.equal(signedIn.location, selectionUrl);
+
+  const page = await backer(signedIn.location);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.match(page.html, /Подтвердите вклад/);
+  assert.match(page.html, /Деньги не спишутся/);
+  assert.ok(page.html.includes(reward.title));
+  assert.ok(page.html.includes(formatMoney(reward.amount)));
+  assert.equal(projects.getProjectById(project.id).pledged_amount, project.pledged_amount);
+
+  const values = checkoutFields(page.html);
+  assert.equal((await backer(checkoutUrl, { ...values, _csrf: "" })).status, 403);
+  const rejected = await backer(checkoutUrl, { ...values, quotedAmount: String(project.rewards[1].amount) });
+  assert.equal(rejected.status, 422);
+  assert.match(rejected.html, /Откройте награду заново/);
+  assert.equal((await backer(checkoutUrl, { ...values, rewardId: String(project.rewards[1].id) })).status, 422);
+  assert.equal((await backer(checkoutUrl, { ...values, paymentId: randomUUID() })).status, 422);
+  const otherProject = projects.getProjectBySlug("ash-oath");
+  const foreignReward = otherProject.rewards[0];
+  assert.equal((await backer(`${checkoutUrl}?reward=${foreignReward.id}`)).status, 422);
+  assert.equal(projects.getProjectById(project.id).pledged_amount, project.pledged_amount);
+
+  // Retrying the very same submission must not register a second payment.
+  const [paid, retry] = await Promise.all([backer(checkoutUrl, values), backer(checkoutUrl, values)]);
+  const receiptUrl = `${checkoutUrl}/${values.paymentId}`;
+  assert.equal(paid.status, 303);
+  assert.equal(retry.status, 303);
+  assert.equal(paid.location, receiptUrl);
+  assert.equal(retry.location, receiptUrl);
+
+  const receipt = await backer(receiptUrl);
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.headers.get("x-robots-tag"), "noindex, nofollow");
+  assert.match(receipt.html, /Вклад учтён/);
+  assert.match(receipt.html, /Деньги не списаны/);
+  assert.ok(receipt.html.includes(reward.title));
+  assert.doesNotMatch(receipt.html, /Подтвердить демо-оплату/);
+
+  const updated = projects.getProjectById(project.id);
+  assert.equal(updated.pledged_amount, project.pledged_amount + reward.amount);
+  assert.equal(updated.backers_count, project.backers_count + 1);
+  assert.equal((await backer(`/projects/${otherProject.slug}/checkout/${values.paymentId}`)).status, 404);
+  assert.equal((await browserSession()(receiptUrl)).status, 302);
+
+  const other = browserSession();
+  const otherForm = await other("/register");
+  assert.equal((await other("/register", {
+    ...credentials, email: "other-checkout@astra.local", _csrf: csrf(otherForm.html),
+  })).status, 303);
+  const otherPage = await other(selectionUrl);
+  assert.equal((await other(checkoutUrl, { ...values, _csrf: csrf(otherPage.html) })).status, 422);
+  assert.equal((await other(receiptUrl)).status, 404);
+});
+
+test("demo checkout cannot confirm an old reward price or a closed campaign", async () => {
+  const project = projects.getProjectBySlug("salt-and-silk");
+  const reward = project.rewards[0];
+  const checkoutUrl = `/projects/${project.slug}/checkout`;
+  const selectionUrl = `${checkoutUrl}?reward=${reward.id}`;
+  const original = await account(selectionUrl);
+  assert.equal(original.status, 200);
+
+  db.prepare("UPDATE rewards SET amount = amount + 1 WHERE id = ?").run(reward.id);
+  const changed = await account(checkoutUrl, checkoutFields(original.html));
+  assert.equal(changed.status, 409);
+  assert.match(changed.html, /Награда изменилась/);
+
+  const fresh = await account(selectionUrl);
+  assert.equal(fresh.status, 200);
+  projects.updateProjectStatus(project.id, "closed");
+  const closed = await account(checkoutUrl, checkoutFields(fresh.html));
+  assert.equal(closed.status, 409);
+  assert.match(closed.html, /больше не принимает вклады/);
+  assert.equal((await account(selectionUrl)).status, 409);
+  assert.equal(projects.getProjectById(project.id).pledged_amount, project.pledged_amount);
+});
+
+test("two independent checkouts cannot buy the same reward twice on one account", async () => {
+  const project = projects.getProjectBySlug("blue-herbarium");
+  const [reward, secondReward] = project.rewards;
+  const projectUrl = `/projects/${project.slug}`;
+  const checkoutUrl = `${projectUrl}/checkout`;
+  const selectionUrl = `${checkoutUrl}?reward=${reward.id}`;
+  const first = checkoutFields((await account(selectionUrl)).html);
+  const second = checkoutFields((await account(selectionUrl)).html);
+  assert.notEqual(first.paymentId, second.paymentId);
+
+  const results = await Promise.all([account(checkoutUrl, first), account(checkoutUrl, second)]);
+  assert.deepEqual(results.map(({ status }) => status).sort(), [303, 409]);
+  const receiptUrl = results.find(({ status }) => status === 303).location;
+  const rejected = results.find(({ status }) => status === 409);
+  assert.match(rejected.html, /Награда уже оформлена/);
+  assert.ok(rejected.html.includes(`href="${receiptUrl}"`));
+  assert.doesNotMatch(rejected.html, /Подтвердить демо-оплату/);
+
+  const reopened = await account(selectionUrl);
+  assert.equal(reopened.status, 409);
+  assert.match(reopened.html, /Повторный вклад не добавлен/);
+  const detail = await account(projectUrl);
+  assert.equal(detail.headers.get("cache-control"), "private, no-store");
+  assert.match(detail.html, /Уже оформлена/);
+  assert.ok(detail.html.includes(`href="${receiptUrl}"`));
+  assert.ok(!detail.html.includes(`href="${selectionUrl}"`));
+  assert.ok(detail.html.includes(`href="${checkoutUrl}?reward=${secondReward.id}"`));
+  assert.equal(projects.getProjectById(project.id).pledged_amount, project.pledged_amount + reward.amount);
+  assert.equal(projects.getProjectById(project.id).backers_count, project.backers_count + 1);
+  assert.equal((await account(receiptUrl)).status, 200);
+
+  const guest = await browserSession()(projectUrl);
+  assert.ok(guest.html.includes(`href="${selectionUrl}"`));
+  assert.ok(!guest.html.includes(receiptUrl));
 });
 
 test("new pages share the celestial background and keep their core content server-rendered", async () => {
@@ -266,6 +413,18 @@ test("creator application unlocks project launch and allows cover upload", async
   const createPage = await creatorBrowser("/developers/create");
   assert.equal(createPage.status, 200);
   assert.match(createPage.html, /name="coverFile" type="file"/);
+  for (const section of ["studio-project", "studio-story", "studio-rewards", "studio-cover"]) {
+    assert.ok(createPage.html.includes(`href="#${section}"`));
+    assert.ok(createPage.html.includes(`id="${section}"`));
+  }
+  const invalid = await creatorBrowser("/developers/create", {
+    _csrf: csrf(createPage.html), title: "Название сохранено", goalAmount: "50000oops",
+  });
+  assert.equal(invalid.status, 422);
+  assert.match(invalid.html, /value="Название сохранено"/);
+  assert.match(invalid.html, /data-form-errors/);
+  assert.match(invalid.html, /href="#goalAmount"/);
+  assert.match(invalid.html, /id="goalAmount"[^>]*aria-invalid="true"[^>]*goalAmount-error/);
 
   const image = new FormData();
   image.append("_csrf", csrf(createPage.html));
@@ -275,17 +434,102 @@ test("creator application unlocks project launch and allows cover upload", async
   image.append("description", "Подробное описание тестового проекта с загруженной обложкой для проверки формы запуска.");
   image.append("platform", "PC");
   image.append("categoryId", String(projects.getCategories()[0].id));
-  image.append("goalAmount", "50000");
+  image.append("goalAmount", "50123");
+  for (const field of ["title", "amount", "description", "estimated_delivery"]) image.append(`reward-0-${field}`, "");
+  image.append("coverFile", new Blob(["not an image"], { type: "image/png" }), "cover.png");
+  const invalidCover = await creatorBrowser("/developers/create", image);
+  assert.equal(invalidCover.status, 422);
+  assert.match(invalidCover.html, /href="#coverFile"/);
+  assert.match(invalidCover.html, /value="Файловая обложка"/);
+  image.delete("coverFile");
   image.append("coverFile", new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=", "base64")], { type: "image/png" }), "cover.png");
   const created = await creatorBrowser("/developers/create", image);
   assert.equal(created.status, 303);
   const project = projects.getProjectBySlug("faylovaya-oblozhka");
+  assert.equal(project.goal_amount, 50123);
   assert.ok(project.image_url.startsWith("/uploads/"));
   assert.equal(project.hero_image_url, project.image_url);
+  assert.deepEqual(project.rewards.map(({ amount }) => amount), [500, 1500]);
   await removeImage(path.basename(project.image_url));
 
   const adminBrowser = browserSession();
   const adminLogin = await adminBrowser("/login");
   await adminBrowser("/login", { _csrf: csrf(adminLogin.html), email: "Yoshimru", password: "test" });
   assert.equal((await adminBrowser("/developers/create")).status, 403);
+});
+
+test("creators can publish custom rewards, with field errors preserving their draft", async () => {
+  const creator = browserSession();
+  const registration = await creator("/register");
+  const registered = await creator("/register", {
+    _csrf: csrf(registration.html), ...credentials, email: "reward-creator@astra.local",
+  });
+  assert.equal(registered.status, 303);
+  const profile = await creator("/profile");
+  const application = await creator("/profile/creator", {
+    _csrf: csrf(profile.html), specialization: "Иллюстрация", confirmCreator: "yes",
+    bio: "Создаю иллюстрированные издания и печатные материалы для независимых художественных проектов.",
+  });
+  assert.equal(application.status, 303);
+
+  const url = "/developers/create";
+  const page = await creator(url);
+  assert.equal(page.status, 200);
+  const fields = {
+    _csrf: csrf(page.html), title: "Атлас наград", categoryId: String(projects.getCategories()[0].id),
+    excerpt: "Иллюстрированный атлас с несколькими уровнями поддержки.",
+    description: "Сбор позволит закончить серию иллюстраций, собрать печатный макет и выпустить атлас.",
+    goalAmount: "50000",
+  };
+  const artbook = { title: "Артбук <Орбиты>", amount: "2400", description: "Печатный артбук с иллюстрациями.", estimated_delivery: "Через месяц после сбора" };
+  const postcard = { title: "Открытка", amount: "750", description: "Иллюстрированная открытка.", estimated_delivery: "После завершения сбора" };
+  const form = new FormData();
+  for (const [field, value] of Object.entries(fields)) form.set(field, value);
+  for (const [index, reward] of [[0, artbook], [2, postcard]]) {
+    for (const [field, value] of Object.entries(reward)) form.set(`reward-${index}-${field}`, value);
+  }
+  form.set("reward-2-amount", "750.5");
+  form.set("reward-2-estimated_delivery", "");
+
+  const invalid = await creator(url, form);
+  assert.equal(invalid.status, 422);
+  assert.match(invalid.html, /href="#reward-2-amount">Награда 2:/);
+  assert.match(invalid.html, /href="#reward-2-estimated_delivery">Награда 2:/);
+  assert.match(invalid.html, /id="reward-2-amount"[^>]*value="750\.5"[^>]*aria-invalid="true"[^>]*reward-2-amount-error/);
+  assert.match(invalid.html, /value="Артбук &lt;Орбиты&gt;"/);
+  assert.match(invalid.html, /Печатный артбук с иллюстрациями\.<\/textarea>/);
+  assert.equal(projects.getProjectBySlug("atlas-nagrad"), null);
+
+  form.set("reward-2-amount", postcard.amount);
+  form.set("reward-2-estimated_delivery", postcard.estimated_delivery);
+  const limitAttribute = page.html.match(/data-reward-limit="(\d+)"/);
+  assert.ok(limitAttribute);
+  const limit = Number(limitAttribute[1]);
+  form.set(`reward-${limit}-title`, "Лишняя награда");
+  const excess = await creator(url, form);
+  assert.equal(excess.status, 422);
+  assert.match(excess.html, new RegExp(`href="#studio-rewards">Можно добавить не более ${limit} наград`));
+  assert.equal(projects.getProjectBySlug("atlas-nagrad"), null);
+  form.delete(`reward-${limit}-title`);
+
+  const created = await creator(url, form);
+  assert.equal(created.status, 303);
+  assert.equal(created.location, "/projects/atlas-nagrad?created=1");
+  const project = projects.getProjectBySlug("atlas-nagrad");
+  assert.deepEqual(project.rewards.map(({ title, amount, description, estimated_delivery }) => ({ title, amount, description, estimated_delivery })), [
+    { ...postcard, amount: 750 }, { ...artbook, amount: 2400 },
+  ]);
+
+  const detail = await creator(created.location);
+  assert.match(detail.html, /Артбук &lt;Орбиты&gt;/);
+  assert.match(detail.html, /Через месяц после сбора/);
+  const checkoutUrl = `/projects/${project.slug}/checkout`;
+  const selectionUrl = `${checkoutUrl}?reward=${project.rewards[0].id}`;
+  assert.ok(detail.html.includes(`href="${selectionUrl}"`));
+  const checkout = await creator(selectionUrl);
+  assert.match(checkout.html, /Открытка/);
+  const paid = await creator(checkoutUrl, checkoutFields(checkout.html));
+  assert.equal(paid.status, 303);
+  assert.equal(projects.getProjectBySlug(project.slug).pledged_amount, 750);
+  assert.equal((await creator(selectionUrl)).status, 409);
 });

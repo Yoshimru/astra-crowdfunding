@@ -55,12 +55,20 @@ if (adminRoot) {
     preview.hidden = !url;
   }
 
+  function readRewardRows(container) {
+    return [...container.querySelectorAll(".admin-reward-row")].map((row) => ({
+      ...(row.dataset.rewardId ? { id: Number(row.dataset.rewardId) } : {}),
+      ...Object.fromEntries([...row.querySelectorAll("[data-reward-field]")].map((field) => [field.dataset.rewardField, field.value])),
+    }));
+  }
+
   function renderRewardRows(container, rewards) {
     container.replaceChildren();
     const entries = rewards.length ? rewards : [{}];
     entries.forEach((reward, index) => {
       const card = document.createElement("article");
       card.className = "admin-reward-row";
+      if (reward.id) card.dataset.rewardId = reward.id;
       const heading = document.createElement("header");
       const title = document.createElement("h4");
       title.textContent = `Уровень награды ${index + 1}`;
@@ -172,12 +180,7 @@ if (adminRoot) {
         showFeedback("Можно добавить не более 20 уровней наград.", true);
         return;
       }
-      renderRewardRows(list, [...list.querySelectorAll(".admin-reward-row")].map((row) => ({
-        amount: row.querySelector('[data-reward-field="amount"]').value,
-        title: row.querySelector('[data-reward-field="title"]').value,
-        description: row.querySelector('[data-reward-field="description"]').value,
-        estimated_delivery: row.querySelector('[data-reward-field="estimated_delivery"]').value,
-      })).concat([{}]));
+      renderRewardRows(list, [...readRewardRows(list), {}]);
     }
 
     const removeReward = event.target.closest("[data-remove-reward]");
@@ -257,13 +260,7 @@ if (adminRoot) {
     try {
       const isProjectEdit = form.matches('[data-admin-edit="project"]');
       if (isProjectEdit) {
-        const rewards = [...form.querySelectorAll(".admin-reward-row")].map((row) => ({
-          amount: row.querySelector('[data-reward-field="amount"]').value,
-          title: row.querySelector('[data-reward-field="title"]').value,
-          description: row.querySelector('[data-reward-field="description"]').value,
-          estimated_delivery: row.querySelector('[data-reward-field="estimated_delivery"]').value,
-        }));
-        form.elements.rewards.value = JSON.stringify(rewards);
+        form.elements.rewards.value = JSON.stringify(readRewardRows(form));
       }
       const formData = new FormData(form);
       if (isProjectEdit) {

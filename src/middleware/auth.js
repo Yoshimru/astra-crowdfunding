@@ -18,7 +18,7 @@ function attachAuthContext(req, res, next) {
 function verifyCsrf(req, _res, next) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
 
-  const supplied = Buffer.from(String(req.body._csrf || ""));
+  const supplied = Buffer.from(String(req.body?._csrf || ""));
   const expected = Buffer.from(String(req.session.csrfToken || ""));
   if (supplied.length === expected.length && supplied.length > 0 && crypto.timingSafeEqual(supplied, expected)) {
     return next();

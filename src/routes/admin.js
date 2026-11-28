@@ -90,9 +90,6 @@ router.post("/projects/:id/edit", async (req, res, next) => {
   const id = positiveId(req.params.id);
   const currentProject = id ? projects.getProjectById(id) : null;
   const categoryId = Number(req.body.categoryId);
-  const goalAmount = currentProject?.goal_amount;
-  const pledgedAmount = currentProject?.pledged_amount;
-  const backersCount = currentProject?.backers_count;
   const daysLeft = Number(req.body.daysLeft);
   const ownerId = req.body.ownerId ? positiveId(req.body.ownerId) : null;
   const files = req.files || [];
@@ -125,9 +122,6 @@ router.post("/projects/:id/edit", async (req, res, next) => {
     platform: String(req.body.platform || "").trim(),
     imageUrl: String(req.body.imageUrl || "").trim(),
     heroImageUrl: String(req.body.heroImageUrl || "").trim(),
-    goalAmount,
-    pledgedAmount,
-    backersCount,
     daysLeft,
     status: String(req.body.status || ""),
     featured: req.body.featured === "1",
@@ -143,13 +137,17 @@ router.post("/projects/:id/edit", async (req, res, next) => {
   if (data.description.length < 20 || data.description.length > 10000) return badRequest(res, "Полное описание должно содержать от 20 до 10 000 символов.");
   if (!data.platform || data.platform.length > 100) return badRequest(res, "Укажите платформу (до 100 символов).");
   if (!validImageUrl(data.imageUrl) || !validImageUrl(data.heroImageUrl)) return badRequest(res, "Изображения должны быть ссылками https:// или путями /images/ либо /uploads/.");
-  if (!Number.isSafeInteger(goalAmount) || goalAmount < 1 || goalAmount > 100_000_000) return badRequest(res, "Цель сбора должна быть от 1 до 100 000 000 ₽.");
   if (!Number.isSafeInteger(daysLeft) || daysLeft < 0 || daysLeft > 3650) return badRequest(res, "Остаток дней должен быть от 0 до 3650.");
   if (!validStatuses.includes(data.status)) return badRequest(res, "Выберите допустимый статус проекта.");
   if (req.body.ownerId && (!ownerId || !users.getUserById(ownerId))) return badRequest(res, "Выберите существующего автора.");
   if (!Array.isArray(rewards) || rewards.length < 1 || rewards.length > 20) return badRequest(res, "Укажите от 1 до 20 уровней наград.");
+  const availableRewardIds = new Set(currentProject.rewards.map(({ id: rewardId }) => rewardId));
   for (const reward of rewards) {
     if (!reward || typeof reward !== "object" || Array.isArray(reward)) return badRequest(res, "Проверьте формат наград.");
+    if (reward.id != null) {
+      reward.id = positiveId(reward.id);
+      if (!availableRewardIds.delete(reward.id)) return badRequest(res, "Проверьте идентификаторы наград этого проекта.");
+    }
     if (!Number.isSafeInteger(Number(reward.amount)) || Number(reward.amount) < 1 || Number(reward.amount) > 100_000_000) {
       return badRequest(res, "Сумма награды должна быть от 1 до 100 000 000 ₽.");
     }
@@ -182,6 +180,7 @@ router.post("/projects/:id/edit", async (req, res, next) => {
     return res.json({ ok: true });
   } catch (error) {
     await Promise.all(savedImages.map(removeImage));
+    if (error.code === "REWARDS_CHANGED") return badRequest(res, error.message, 409);
     if (error.code === "SQLITE_CONSTRAINT_UNIQUE") return badRequest(res, "Такой URL-псевдоним уже используется.", 409);
     return next(error);
   }

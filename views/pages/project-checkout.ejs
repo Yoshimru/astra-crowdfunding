@@ -1,0 +1,70 @@
+<%- include("../partials/head", { title, description, pageClass: "inner-page checkout-page" }) %>
+<%- include("../partials/header") %>
+<% const projectPath = `/projects/${project.slug}`; %>
+<% const coverPlaceholder = project.image_url === "/images/creative-placeholder"; %>
+<main class="checkout-main" id="main-content">
+  <div class="container checkout-shell">
+    <a class="text-link checkout-back" href="<%= projectPath %>#rewards"><svg aria-hidden="true"><use href="#icon-arrow" /></svg> К наградам проекта</a>
+    <header class="checkout-heading">
+      <p class="checkout-badge"><svg aria-hidden="true"><use href="#icon-spark" /></svg> Демо-режим</p>
+      <h1><%= payment ? 'Демо-оплата прошла' : existingPaymentId ? 'Награда уже оформлена' : error ? 'Вклад не оформлен' : 'Подтвердите вклад' %></h1>
+      <% if (!error) { %>
+        <p><%= payment ? 'Спасибо! Тестовый вклад уже добавлен к сумме сбора.' : 'Проверьте награду и сумму перед подтверждением.' %></p>
+      <% } %>
+    </header>
+
+    <% if (error) { %>
+      <div class="checkout-panel checkout-error">
+        <p role="alert"><%= error %></p>
+        <% if (existingPaymentId) { %>
+          <a class="button button-gold" href="<%= projectPath %>/checkout/<%= existingPaymentId %>">Открыть подтверждение <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+        <% } else { %>
+          <a class="button button-gold" href="<%= projectPath %>#rewards">Вернуться к проекту</a>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="checkout-layout">
+        <section class="checkout-panel checkout-summary" aria-labelledby="checkout-project-title">
+          <div class="checkout-project">
+            <% if (coverPlaceholder) { %>
+              <div class="checkout-thumbnail project-cover--<%= project.category_slug %>" aria-hidden="true"><svg><use href="#icon-spark" /></svg></div>
+            <% } else { %>
+              <img class="checkout-thumbnail" src="<%= project.image_url %>" alt="" width="160" height="100" />
+            <% } %>
+            <div>
+              <p class="eyebrow"><%= project.category_name %></p>
+              <h2 id="checkout-project-title"><%= project.title %></h2>
+            </div>
+          </div>
+          <dl class="checkout-details">
+            <div>
+              <dt>Награда</dt>
+              <dd><strong><%= payment ? payment.reward_title : reward.title %></strong><% if (reward) { %><p><%= reward.description %></p><% } %></dd>
+            </div>
+            <div class="checkout-total"><dt>Сумма тестового вклада</dt><dd><%= formatMoney(payment ? payment.amount : reward.amount) %></dd></div>
+          </dl>
+        </section>
+
+        <section class="checkout-panel checkout-action<%= payment ? ' checkout-action--success' : '' %>" aria-labelledby="checkout-action-title">
+          <span class="checkout-emblem" aria-hidden="true"><svg><use href="#icon-<%= payment ? 'check' : 'wallet' %>" /></svg></span>
+          <h2 id="checkout-action-title"><%= payment ? 'Вклад учтён' : 'Демо-оплата' %></h2>
+          <% if (payment) { %>
+            <p>Деньги не списаны, награда не отправляется. Обновлённую сумму сбора можно увидеть на странице проекта.</p>
+            <a class="button button-gold" href="<%= projectPath %>#funding">Вернуться к проекту <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+          <% } else { %>
+            <p id="checkout-payment-hint">Деньги не спишутся, данные карты не нужны. Реальная награда не отправляется.</p>
+            <form action="<%= projectPath %>/checkout" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <input type="hidden" name="paymentId" value="<%= quote.paymentId %>" />
+              <input type="hidden" name="signature" value="<%= quote.signature %>" />
+              <input type="hidden" name="rewardId" value="<%= reward.id %>" />
+              <input type="hidden" name="quotedAmount" value="<%= reward.amount %>" />
+              <button class="button button-gold" type="submit" aria-describedby="checkout-payment-hint">Подтвердить демо-оплату <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+            </form>
+          <% } %>
+        </section>
+      </div>
+    <% } %>
+  </div>
+</main>
+<%- include("../partials/footer") %>

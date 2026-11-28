@@ -1,5 +1,9 @@
 node_modules/
 docs/
+!/docs/
+/docs/*
+!/docs/image-sources.md
+!/docs/preview-*.webp
 *.pdf
 data/*.sqlite
 data/*.sqlite-shm

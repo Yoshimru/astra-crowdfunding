@@ -1,4 +1,5 @@
 const db = require("../db");
+const AppError = require("../errors/AppError");
 
 const projectSelect = `
   SELECT
@@ -27,7 +28,7 @@ function buildProjectFilters({ query = "", category = "" } = {}) {
   const parameters = [];
 
   if (query.trim()) {
-    conditions.push("(LOWER(p.title) LIKE LOWER(?) OR LOWER(p.excerpt) LIKE LOWER(?) OR LOWER(c.name) LIKE LOWER(?))");
+    conditions.push("(UNICODE_LOWER(p.title) LIKE UNICODE_LOWER(?) OR UNICODE_LOWER(p.excerpt) LIKE UNICODE_LOWER(?) OR UNICODE_LOWER(c.name) LIKE UNICODE_LOWER(?))");
     const searchTerm = `%${query.trim()}%`;
     parameters.push(searchTerm, searchTerm, searchTerm);
   }
@@ -129,6 +130,11 @@ function getUniqueSlug(baseSlug) {
   return slug;
 }
 
+const defaultProjectRewards = [
+  { title: "Поддержать проект", description: "Помочь авторам приблизить идею к воплощению.", amount: 500, estimated_delivery: "После завершения проекта" },
+  { title: "Ранний участник", description: "Поддержка проекта и доступ к материалам о его создании.", amount: 1500, estimated_delivery: "После завершения проекта" },
+];
+
 const createProjectTransaction = db.transaction((project) => {
   const result = db.prepare(`
     INSERT INTO projects (
@@ -150,8 +156,10 @@ const createProjectTransaction = db.transaction((project) => {
   );
 
   const insertReward = db.prepare("INSERT INTO rewards (project_id, title, description, amount, estimated_delivery) VALUES (?, ?, ?, ?, ?)");
-  insertReward.run(result.lastInsertRowid, "Поддержать проект", "Помочь авторам приблизить идею к воплощению.", 500, "После завершения проекта");
-  insertReward.run(result.lastInsertRowid, "Ранний участник", "Поддержка проекта и доступ к материалам о его создании.", 1500, "После завершения проекта");
+  const rewards = project.rewards?.length ? project.rewards : defaultProjectRewards;
+  for (const reward of rewards) {
+    insertReward.run(result.lastInsertRowid, reward.title, reward.description, reward.amount, reward.estimated_delivery);
+  }
 
   return getProjectBySlug(project.slug);
 });
@@ -160,26 +168,63 @@ function createProject(project) {
   return createProjectTransaction(project);
 }
 
-const applyBacking = db.transaction((projectId, userId, amount) => {
-  const project = db.prepare("SELECT id, status FROM projects WHERE id = ?").get(projectId);
-  if (!project || project.status !== "active") return false;
+function isFundingOpen(project) {
+  return project?.status === "active" && project.days_left > 0;
+}
+
+function getDemoPayment(projectId, userId, paymentId) {
+  return db.prepare(`
+    SELECT amount, demo_reward_title AS reward_title
+    FROM project_contributions
+    WHERE project_id = ? AND user_id = ? AND demo_payment_id = ?
+  `).get(projectId, userId, paymentId);
+}
+
+function getDemoRewardPurchase(projectId, userId, rewardId) {
+  return db.prepare(`
+    SELECT demo_payment_id FROM project_contributions
+    WHERE project_id = ? AND user_id = ? AND demo_reward_id = ?
+  `).pluck().get(projectId, userId, rewardId);
+}
+
+function getDemoRewardPurchases(projectId, userId) {
+  const rows = db.prepare(`
+    SELECT demo_reward_id, demo_payment_id FROM project_contributions
+    WHERE project_id = ? AND user_id = ? AND demo_reward_id IS NOT NULL
+  `).all(projectId, userId);
+  return new Map(rows.map(({ demo_reward_id, demo_payment_id }) => [demo_reward_id, demo_payment_id]));
+}
+
+const applyDemoPayment = db.transaction(({ projectId, userId, rewardId, quotedAmount, paymentId }) => {
+  // A retry returns the existing receipt, even if the reward or campaign has changed since then.
+  if (getDemoPayment(projectId, userId, paymentId)) return "paid";
+  if (getDemoRewardPurchase(projectId, userId, rewardId)) return "already_purchased";
+
+  const project = db.prepare("SELECT status, days_left FROM projects WHERE id = ?").get(projectId);
+  if (!isFundingOpen(project)) return "closed";
+
+  const reward = db.prepare("SELECT title, amount FROM rewards WHERE id = ? AND project_id = ?").get(rewardId, projectId);
+  if (!reward || reward.amount !== quotedAmount) return "reward_changed";
 
   const hasBackedBefore = Boolean(db.prepare(`
     SELECT 1 FROM project_contributions
     WHERE project_id = ? AND user_id = ?
     LIMIT 1
   `).get(projectId, userId));
-  db.prepare("INSERT INTO project_contributions (project_id, user_id, amount) VALUES (?, ?, ?)").run(projectId, userId, amount);
+  db.prepare(`
+    INSERT INTO project_contributions (project_id, user_id, amount, demo_payment_id, demo_reward_title, demo_reward_id)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(projectId, userId, reward.amount, paymentId, reward.title, rewardId);
   db.prepare(`
     UPDATE projects
     SET pledged_amount = pledged_amount + ?, backers_count = backers_count + ?
     WHERE id = ?
-  `).run(amount, hasBackedBefore ? 0 : 1, projectId);
-  return true;
+  `).run(reward.amount, hasBackedBefore ? 0 : 1, projectId);
+  return "paid";
 });
 
-function backProject(projectId, userId, amount) {
-  return applyBacking(projectId, userId, amount);
+function completeDemoPayment(details) {
+  return applyDemoPayment.immediate(details);
 }
 
 function countUserContributions(userId) {
@@ -236,8 +281,7 @@ const updateProjectTransaction = db.transaction((projectId, project) => {
   const result = db.prepare(`
     UPDATE projects SET
       category_id = ?, slug = ?, title = ?, subtitle = ?, excerpt = ?, description = ?,
-      platform = ?, image_url = ?, hero_image_url = ?, goal_amount = ?, pledged_amount = ?,
-      backers_count = ?, days_left = ?, status = ?, featured = ?, owner_id = ?
+      platform = ?, image_url = ?, hero_image_url = ?, days_left = ?, status = ?, featured = ?, owner_id = ?
     WHERE id = ?
   `).run(
     project.categoryId,
@@ -249,9 +293,6 @@ const updateProjectTransaction = db.transaction((projectId, project) => {
     project.platform,
     project.imageUrl,
     project.heroImageUrl,
-    project.goalAmount,
-    project.pledgedAmount,
-    project.backersCount,
     project.daysLeft,
     project.status,
     project.featured ? 1 : 0,
@@ -260,14 +301,29 @@ const updateProjectTransaction = db.transaction((projectId, project) => {
   );
   if (!result.changes) return null;
 
-  db.prepare("DELETE FROM rewards WHERE project_id = ?").run(projectId);
+  const currentRewards = db.prepare("SELECT id FROM rewards WHERE project_id = ?").pluck().all(projectId);
   const insertReward = db.prepare(`
     INSERT INTO rewards (project_id, title, description, amount, estimated_delivery)
     VALUES (?, ?, ?, ?, ?)
   `);
-  project.rewards.forEach((reward) => insertReward.run(
-    projectId, reward.title, reward.description, reward.amount, reward.estimated_delivery,
-  ));
+  const updateReward = db.prepare(`
+    UPDATE rewards SET title = ?, description = ?, amount = ?, estimated_delivery = ? WHERE id = ? AND project_id = ?
+  `);
+  const retained = new Set();
+  for (const reward of project.rewards) {
+    const values = [reward.title, reward.description, reward.amount, reward.estimated_delivery];
+    if (!reward.id) insertReward.run(projectId, ...values);
+    else {
+      if (!updateReward.run(...values, reward.id, projectId).changes) {
+        throw new AppError("Список наград изменился. Обновите страницу.", 409, "REWARDS_CHANGED");
+      }
+      retained.add(reward.id);
+    }
+  }
+  const deleteReward = db.prepare("DELETE FROM rewards WHERE id = ?");
+  for (const rewardId of currentRewards) {
+    if (!retained.has(rewardId)) deleteReward.run(rewardId);
+  }
   return getProjectById(projectId);
 });
 
@@ -276,13 +332,16 @@ function updateProject(projectId, project) {
 }
 
 module.exports = {
-  backProject,
+  completeDemoPayment,
   countProjects,
   countAllProjects,
   countUserContributions,
   createProject,
   deleteProject,
   getCategories,
+  getDemoPayment,
+  getDemoRewardPurchase,
+  getDemoRewardPurchases,
   getFeaturedProject,
   getLatestProjects,
   getPlatformStats,
@@ -290,6 +349,7 @@ module.exports = {
   getProjectBySlug,
   getProjectsByOwner,
   getUniqueSlug,
+  isFundingOpen,
   listProjects,
   listProjectsPage,
   listAllProjects,

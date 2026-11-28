@@ -1,22 +1,26 @@
 <%- include("../partials/head", { title, description, pageClass: "inner-page project-page" }) %>
 <%- include("../partials/header") %>
 <% const creativeCategories = ["art", "design", "comics", "film", "board-games", "music", "publishing", "technology"]; %>
-<% const isCreativeProject = creativeCategories.includes(project.category_slug) && project.image_url === "/images/creative-placeholder"; %>
+<% const coverPlaceholder = project.image_url === "/images/creative-placeholder"; %>
+<% const heroPlaceholder = project.hero_image_url === "/images/creative-placeholder"; %>
+<% const coverTheme = creativeCategories.includes(project.category_slug) ? `project-cover--${project.category_slug}` : ''; %>
 <main id="main-content">
-  <section class="project-detail-hero <%= isCreativeProject ? `project-cover--${project.category_slug}` : '' %>" style="<%= isCreativeProject ? '' : `--project-hero: url('${project.hero_image_url}')` %>">
+  <section class="project-detail-hero <%= heroPlaceholder ? coverTheme : '' %>" <% if (!heroPlaceholder) { %>style="--project-hero: url('<%= project.hero_image_url %>')"<% } %>>
     <div class="project-detail-overlay"></div>
     <div class="container project-detail-heading reveal">
       <a class="back-link" href="/projects?category=<%= project.category_slug %>">← <%= project.category_name %></a>
       <p class="eyebrow"><%= project.platform %></p>
       <h1><%= project.title %></h1>
       <p><%= project.subtitle %></p>
+      <% if (canBack && project.rewards.length) { %>
+        <a class="button button-gold project-rewards-link" href="#rewards">К наградам <svg aria-hidden="true"><use href="#icon-chevron" /></svg></a>
+      <% } %>
     </div>
   </section>
 
   <section class="project-detail-section">
     <div class="container">
       <% if (created) { %><div class="notice success" role="status"><svg aria-hidden="true"><use href="#icon-check" /></svg><div><strong>Проект опубликован</strong><p>Он уже появился в каталоге ASTRA.</p></div></div><% } %>
-      <% if (backed) { %><div class="notice success" role="status"><svg aria-hidden="true"><use href="#icon-check" /></svg><div><strong>Спасибо за поддержку</strong><p>Ваш вклад добавлен к текущей сумме проекта.</p></div></div><% } %>
 
       <div class="project-detail-layout">
         <article class="project-story reveal">
@@ -24,32 +28,41 @@
           <h2>История проекта</h2>
           <p class="lead"><%= project.excerpt %></p>
           <p><%= project.description %></p>
-          <% if (isCreativeProject) { %>
-            <div class="story-image project-cover project-cover--<%= project.category_slug %>"><span class="project-cover-title"><%= project.title %></span></div>
+          <% if (coverPlaceholder) { %>
+            <div class="story-image project-cover <%= coverTheme %>" aria-hidden="true"><span class="project-cover-title"><%= project.title %></span></div>
           <% } else { %>
-            <div class="story-image"><img src="<%= project.image_url %>" alt="Мир проекта <%= project.title %>" width="1200" height="760" /></div>
+            <div class="story-image"><img src="<%= project.image_url %>" alt="Иллюстрация проекта «<%= project.title %>»" loading="lazy" width="1440" height="900" /></div>
           <% } %>
           <h2>Почему проекту нужна поддержка</h2>
           <p>Поддержка поможет авторам довести работу до следующего этапа и поделиться результатом с аудиторией.</p>
         </article>
 
         <aside class="funding-sidebar" aria-label="Поддержка проекта">
-          <div class="funding-card">
+          <div class="funding-card" id="funding" tabindex="-1">
             <div class="funding-big"><strong><%= formatMoney(project.pledged_amount) %></strong><span>из <%= formatMoney(project.goal_amount) %></span></div>
             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= project.progress %>" aria-label="Собрано <%= project.progress %> процентов"><span style="--progress: <%= project.progress %>%"></span></div>
             <div class="funding-stats"><div><strong><%= project.progress %>%</strong><span>собрано</span></div><div><strong><%= formatNumber(project.backers_count) %></strong><span>участников</span></div><div><strong><%= project.days_left %></strong><span>дней осталось</span></div></div>
           </div>
-          <div class="reward-list">
-            <p class="eyebrow">Выберите награду</p>
+          <section class="reward-list" aria-labelledby="rewards">
+            <div class="reward-intro">
+              <h2 id="rewards" class="eyebrow" tabindex="-1"><%= canBack && project.rewards.some((reward) => !purchasedRewards.has(reward.id)) ? 'Выберите награду' : 'Награды проекта' %></h2>
+              <% if (!canBack) { %><p>Этот проект больше не принимает вклады.</p>
+              <% } else if (!project.rewards.length) { %><p>Пока нет доступных наград.</p>
+              <% } else { %><p>Каждую награду можно оформить один раз. Демо-оплата без списаний.</p><% } %>
+            </div>
             <% project.rewards.forEach((reward) => { %>
-              <form class="reward-card" action="/projects/<%= project.slug %>/back" method="post">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-                <input type="hidden" name="amount" value="<%= reward.amount %>" />
-                <span>от <%= formatMoney(reward.amount) %></span><h3><%= reward.title %></h3><p><%= reward.description %></p><small>Ожидаемая доставка: <%= reward.estimated_delivery %></small>
-                <button class="button button-outline" type="submit">Поддержать</button>
-              </form>
+              <% const receiptId = purchasedRewards.get(reward.id); %>
+              <div class="reward-card">
+                <span><%= formatMoney(reward.amount) %></span><h3><%= reward.title %></h3><p><%= reward.description %></p><small>Планируемая доставка: <%= reward.estimated_delivery %></small>
+                <% if (receiptId) { %>
+                  <p class="reward-purchase-status"><svg aria-hidden="true"><use href="#icon-check" /></svg> Уже оформлена</p>
+                  <a class="text-link reward-receipt" href="/projects/<%= project.slug %>/checkout/<%= receiptId %>" aria-label="Открыть подтверждение: <%= reward.title %>">Открыть подтверждение <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+                <% } else if (canBack) { %>
+                  <a class="button button-outline" href="/projects/<%= project.slug %>/checkout?reward=<%= reward.id %>" aria-label="Поддержать: <%= reward.title %>, <%= formatMoney(reward.amount) %>">Поддержать <svg aria-hidden="true"><use href="#icon-arrow" /></svg></a>
+                <% } %>
+              </div>
             <% }) %>
-          </div>
+          </section>
         </aside>
       </div>
     </div>

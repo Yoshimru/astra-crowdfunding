@@ -1,24 +1,186 @@
-<%- include("../partials/head", { title, description, pageClass: "inner-page" }) %>
+<%- include("../partials/head", { title, description, pageClass: "inner-page studio-page" }) %>
 <%- include("../partials/header") %>
+<%
+  const sections = [
+    { id: "studio-project", number: "01", name: "Основа проекта" },
+    { id: "studio-story", number: "02", name: "История и сбор" },
+    { id: "studio-rewards", number: "03", name: "Награды" },
+    { id: "studio-cover", number: "04", name: "Обложка" },
+  ];
+  const summaryErrors = Object.fromEntries(Object.entries(fieldErrors).map(([id, message]) => {
+    const position = rewardRows.findIndex(({ index }) => id.startsWith(`reward-${index}-`));
+    return [id, position === -1 ? message : `Награда ${position + 1}: ${message}`];
+  }));
+  const fieldAttributes = (id, hint = "") => {
+    const describedBy = [hint, fieldErrors[id] ? `${id}-error` : ""].filter(Boolean).join(" ");
+    return [fieldErrors[id] ? 'aria-invalid="true"' : "", describedBy ? `aria-describedby="${describedBy}"` : ""].filter(Boolean).join(" ");
+  };
+%>
 <main id="main-content">
-  <%- include("../partials/page-hero", { eyebrow: "Для независимых авторов", heading: "Запустить проект", intro: "Расскажите о своей идее — от игры или комикса до фильма, предметного дизайна и настольной игры." }) %>
-  <section class="form-section"><div class="container form-layout">
-    <form class="project-form" action="/developers/create" method="post" enctype="multipart/form-data" novalidate>
+  <section class="studio-hero" aria-labelledby="studio-title">
+    <div class="container studio-shell studio-hero-inner">
+      <div class="studio-hero-copy">
+        <a class="text-link studio-back" href="/profile"><svg class="arrow-back" aria-hidden="true"><use href="#icon-arrow" /></svg> Мой профиль</a>
+        <p class="eyebrow studio-eyebrow"><svg aria-hidden="true"><use href="#icon-spark" /></svg> Студия автора</p>
+        <h1 id="studio-title">Запустить <span>проект</span></h1>
+        <p class="studio-intro">Расскажите о своей идее, объясните, на что нужны средства, и оформите страницу для тех, кто захочет её поддержать.</p>
+      </div>
+      <svg class="studio-orbit" viewBox="0 0 360 236" aria-hidden="true">
+        <g class="studio-orbit-grid">
+          <path d="M180 6v224M24 118h312M67 26v184M293 26v184M24 48h312M24 188h312" />
+          <circle cx="180" cy="118" r="99" stroke-dasharray="2 6" />
+          <circle cx="180" cy="118" r="70" />
+          <circle cx="180" cy="118" r="46" stroke-dasharray="2 5" />
+          <path d="M180 18v12m0 176v12M80 118h12m176 0h12M109 47l8 8m126 126 8 8M109 189l8-8M243 55l8-8" />
+        </g>
+        <ellipse class="studio-orbit-track" cx="180" cy="118" rx="133" ry="46" transform="rotate(-27 180 118)" />
+        <path class="studio-orbit-star" d="M180 75c4 27 16 39 43 43-27 4-39 16-43 43-4-27-16-39-43-43 27-4 39-16 43-43Z" />
+        <g class="studio-orbit-points">
+          <circle cx="180" cy="118" r="3" /><circle cx="288" cy="58" r="4" /><circle cx="96" cy="169" r="2.5" />
+          <path d="M69 48v10m-5-5h10m215 139v10m-5-5h10M105 32v6m-3-3h6m151 157v6m-3-3h6" />
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <div class="container studio-shell studio-layout">
+    <aside class="studio-rail">
+      <nav class="studio-index" aria-labelledby="studio-index-title">
+        <h2 id="studio-index-title" class="eyebrow">В этой форме</h2>
+        <ol role="list">
+          <% sections.forEach((section) => { %>
+            <li><a href="#<%= section.id %>"><span aria-hidden="true"><%= section.number %></span><%= section.name %><svg aria-hidden="true"><use href="#icon-chevron" /></svg></a></li>
+          <% }); %>
+        </ol>
+      </nav>
+      <div class="studio-tip">
+        <svg aria-hidden="true"><use href="#icon-spark" /></svg>
+        <div><h2>Совет автору</h2><p>В первых двух фразах объясните, что вы создаёте и для кого.</p></div>
+      </div>
+    </aside>
+
+    <form class="studio-form" action="/developers/create" method="post" enctype="multipart/form-data" aria-labelledby="studio-title" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-      <% if (errors.length) { %><div class="form-errors" role="alert" tabindex="-1"><strong>Проверьте данные</strong><ul><% errors.forEach((error) => { %><li><%= error %></li><% }) %></ul></div><% } %>
-      <div class="form-section-heading"><span>01</span><div><h2>Основа проекта</h2><p>Название, направление и краткий питч.</p></div></div>
-      <div class="field"><label for="title">Название проекта</label><input id="title" name="title" required minlength="3" maxlength="80" value="<%= values.title || '' %>" /></div>
-      <div class="field"><label for="subtitle">Короткий слоган</label><input id="subtitle" name="subtitle" maxlength="120" value="<%= values.subtitle || '' %>" /></div>
-      <div class="form-row"><div class="field"><label for="categoryId">Направление</label><select id="categoryId" name="categoryId" required><option value="">Выберите направление</option><% categories.forEach((category) => { %><option value="<%= category.id %>" <%= Number(values.categoryId) === category.id ? 'selected' : '' %>><%= category.name %></option><% }) %></select></div><div class="field"><label for="platform">Формат проекта</label><input id="platform" name="platform" placeholder="Например, короткий метр или печатный выпуск" value="<%= values.platform || '' %>" /></div></div>
-      <div class="field"><label for="excerpt">Описание для карточки</label><textarea id="excerpt" name="excerpt" required minlength="20" maxlength="220" rows="3"><%= values.excerpt || '' %></textarea><small>20–220 символов</small></div>
-      <div class="form-section-heading"><span>02</span><div><h2>История и сбор</h2><p>Объясните идею и укажите необходимую сумму.</p></div></div>
-      <div class="field"><label for="description">Полное описание</label><textarea id="description" name="description" required minlength="60" maxlength="3000" rows="8"><%= values.description || '' %></textarea><small>60–3000 символов</small></div>
-      <div class="field"><label for="goalAmount">Цель сбора, ₽</label><input id="goalAmount" name="goalAmount" type="number" min="50000" max="100000000" step="1000" required value="<%= values.goalAmount || '' %>" /></div>
-      <div class="field"><label for="coverFile">Обложка проекта</label><input id="coverFile" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" /><small>JPG, PNG или WebP, до 5 МБ. Если файл не выбран, будет использована обложка ASTRA.</small></div>
-      <div class="field"><label for="imageUrl">Или ссылка на обложку</label><input id="imageUrl" name="imageUrl" type="url" placeholder="https://example.com/project-cover.jpg" value="<%= values.imageUrl || '' %>" /><small>Файл, если выбран, имеет приоритет над ссылкой.</small></div>
-      <button class="button button-gold" type="submit">Опубликовать проект <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+      <%- include("../partials/form-errors", { fieldErrors: summaryErrors }) %>
+
+      <section id="studio-project" class="studio-card" aria-labelledby="studio-project-title" tabindex="-1">
+        <header class="studio-card-heading">
+          <span class="studio-number" aria-hidden="true"><%= sections[0].number %></span>
+          <div><h2 id="studio-project-title"><%= sections[0].name %></h2><p>Эти данные читатели увидят в карточке каталога.</p></div>
+        </header>
+        <p class="studio-required-note">Обязательные поля отмечены <span>*</span></p>
+        <div class="studio-fields">
+          <div class="studio-field">
+            <label for="title">Название проекта <span aria-hidden="true">*</span></label>
+            <input id="title" name="title" placeholder="Например, Мастерская света" required minlength="3" maxlength="80" value="<%= values.title || '' %>" <%- fieldAttributes("title") %> />
+            <% if (fieldErrors.title) { %><small class="field-error" id="title-error"><%= fieldErrors.title %></small><% } %>
+          </div>
+          <div class="studio-field">
+            <label for="subtitle">Короткий слоган</label>
+            <input id="subtitle" name="subtitle" maxlength="120" value="<%= values.subtitle || '' %>" <%- fieldAttributes("subtitle", "subtitle-hint") %> />
+            <small id="subtitle-hint">Необязательно, до 120 символов.</small>
+            <% if (fieldErrors.subtitle) { %><small class="field-error" id="subtitle-error"><%= fieldErrors.subtitle %></small><% } %>
+          </div>
+          <div class="studio-field">
+            <label for="categoryId">Направление <span aria-hidden="true">*</span></label>
+            <select id="categoryId" name="categoryId" required <%- fieldAttributes("categoryId") %>>
+              <option value="">Выберите направление</option>
+              <% categories.forEach((category) => { %><option value="<%= category.id %>" <%= Number(values.categoryId) === category.id ? 'selected' : '' %>><%= category.name %></option><% }); %>
+            </select>
+            <% if (fieldErrors.categoryId) { %><small class="field-error" id="categoryId-error"><%= fieldErrors.categoryId %></small><% } %>
+          </div>
+          <div class="studio-field">
+            <label for="platform">Формат проекта</label>
+            <input id="platform" name="platform" placeholder="Например, короткий метр" value="<%= values.platform || '' %>" aria-describedby="platform-hint" />
+            <small id="platform-hint">Необязательно.</small>
+          </div>
+          <div class="studio-field studio-field-wide">
+            <label for="excerpt">Описание для карточки <span aria-hidden="true">*</span></label>
+            <textarea id="excerpt" name="excerpt" required minlength="20" maxlength="220" rows="3" <%- fieldAttributes("excerpt", "excerpt-hint") %>><%= values.excerpt || '' %></textarea>
+            <small id="excerpt-hint">20–220 символов.</small>
+            <% if (fieldErrors.excerpt) { %><small class="field-error" id="excerpt-error"><%= fieldErrors.excerpt %></small><% } %>
+          </div>
+        </div>
+      </section>
+
+      <section id="studio-story" class="studio-card" aria-labelledby="studio-story-title" tabindex="-1">
+        <header class="studio-card-heading">
+          <span class="studio-number" aria-hidden="true"><%= sections[1].number %></span>
+          <div><h2 id="studio-story-title"><%= sections[1].name %></h2><p>Расскажите, зачем нужен проект и что поможет его завершить.</p></div>
+        </header>
+        <div class="studio-fields">
+          <div class="studio-field studio-field-wide">
+            <label for="description">Полное описание <span aria-hidden="true">*</span></label>
+            <textarea id="description" name="description" required minlength="60" maxlength="3000" rows="6" <%- fieldAttributes("description", "description-hint") %>><%= values.description || '' %></textarea>
+            <small id="description-hint">60–3000 символов. Укажите, что уже готово и на что пойдут средства.</small>
+            <% if (fieldErrors.description) { %><small class="field-error" id="description-error"><%= fieldErrors.description %></small><% } %>
+          </div>
+          <div class="studio-field">
+            <label for="goalAmount">Цель сбора, ₽ <span aria-hidden="true">*</span></label>
+            <input id="goalAmount" name="goalAmount" inputmode="numeric" pattern="[0-9]+" placeholder="Например, 150000" required value="<%= values.goalAmount || '' %>" <%- fieldAttributes("goalAmount", "goalAmount-hint") %> />
+            <small id="goalAmount-hint">От 50 000 до 100 000 000 ₽, без пробелов.</small>
+            <% if (fieldErrors.goalAmount) { %><small class="field-error" id="goalAmount-error"><%= fieldErrors.goalAmount %></small><% } %>
+          </div>
+        </div>
+      </section>
+
+      <section id="studio-rewards" class="studio-card" aria-labelledby="studio-rewards-title" tabindex="-1" data-studio-rewards data-reward-limit="<%= rewardLimit %>">
+        <header class="studio-card-heading">
+          <span class="studio-number" aria-hidden="true"><%= sections[2].number %></span>
+          <div><h2 id="studio-rewards-title"><%= sections[2].name %></h2><p>Опишите, что получат участники за поддержку проекта. В демо-режиме награды не отправляются.</p></div>
+        </header>
+        <div class="studio-reward-editor">
+          <p class="studio-reward-note"><svg aria-hidden="true"><use href="#icon-spark" /></svg> <span>Если не добавить свои награды, ASTRA опубликует две стандартные.</span></p>
+          <% if (fieldErrors["studio-rewards"]) { %><p class="studio-reward-error"><%= fieldErrors["studio-rewards"] %></p><% } %>
+          <div class="studio-reward-list" data-reward-list <%= rewardRows.length ? '' : 'hidden' %>>
+            <% rewardRows.forEach((row, position) => { %>
+              <%- include("../partials/studio-reward", { row, number: position + 1, fieldAttributes }) %>
+            <% }); %>
+          </div>
+          <% if (!rewardRows.length) { %>
+            <noscript><%- include("../partials/studio-reward", { row: { index: 0 }, number: 1, fieldAttributes }) %></noscript>
+          <% } %>
+          <div class="studio-reward-controls" data-reward-controls hidden>
+            <button class="button button-outline studio-reward-add" type="button" data-reward-add aria-describedby="studio-reward-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg> Добавить награду</button>
+            <p id="studio-reward-count" class="studio-reward-count" data-reward-count>Свои награды: <%= rewardRows.length %> из <%= rewardLimit %></p>
+          </div>
+          <p class="sr-only" role="status" data-reward-status></p>
+          <template data-reward-template>
+            <%- include("../partials/studio-reward", { row: { index: '__index__' }, number: 1, fieldAttributes }) %>
+          </template>
+        </div>
+      </section>
+
+      <section id="studio-cover" class="studio-card" aria-labelledby="studio-cover-title" tabindex="-1">
+        <header class="studio-card-heading">
+          <span class="studio-number" aria-hidden="true"><%= sections[3].number %></span>
+          <div><h2 id="studio-cover-title"><%= sections[3].name %></h2><p>Добавьте изображение для каталога и страницы проекта.</p></div>
+        </header>
+        <div class="studio-fields">
+          <div class="studio-field studio-field-wide studio-upload">
+            <div class="studio-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9" r="1.5" /><path d="m3 17 5-4 3 2 4-5 6 6" /></svg></div>
+            <div class="studio-upload-control">
+              <label for="coverFile">Загрузить обложку</label>
+              <small id="coverFile-hint">JPG, PNG или WebP, до 5 МБ.<% if (reselectCover) { %> Выберите файл повторно перед публикацией.<% } %></small>
+              <input id="coverFile" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" <%- fieldAttributes("coverFile", "coverFile-hint") %> />
+              <% if (fieldErrors.coverFile) { %><small class="field-error" id="coverFile-error"><%= fieldErrors.coverFile %></small><% } %>
+            </div>
+          </div>
+          <div class="studio-field studio-field-wide">
+            <label for="imageUrl">Или ссылка на обложку</label>
+            <input id="imageUrl" name="imageUrl" type="url" placeholder="https://…" value="<%= values.imageUrl || '' %>" <%- fieldAttributes("imageUrl", "imageUrl-hint") %> />
+            <small id="imageUrl-hint">Файл имеет приоритет над ссылкой. Если оставить оба поля пустыми, ASTRA подставит стандартную обложку.</small>
+            <% if (fieldErrors.imageUrl) { %><small class="field-error" id="imageUrl-error"><%= fieldErrors.imageUrl %></small><% } %>
+          </div>
+        </div>
+      </section>
+
+      <div class="studio-publish">
+        <div><strong>Готовы к публикации?</strong><p>Проект сразу появится в каталоге.</p></div>
+        <button class="button button-gold" type="submit">Опубликовать проект <svg aria-hidden="true"><use href="#icon-arrow" /></svg></button>
+      </div>
     </form>
-    <aside class="form-aside"><div class="sticky-note"><p class="eyebrow">Перед публикацией</p><h2>Хороший питч отвечает на три вопроса</h2><ol><li>Что делает вашу идею особенной?</li><li>Для кого вы её создаёте?</li><li>На что именно пойдут средства?</li></ol></div></aside>
-  </div></section>
+  </div>
 </main>
+<script src="/js/create-project.js?v=1" defer></script>
 <%- include("../partials/footer") %>

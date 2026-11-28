@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -135,6 +136,11 @@ test("admin can fully edit project fields and replace a user's password", async 
     goalAmount: 100000,
     ownerId: user.id,
   });
+  const reward = project.rewards[0];
+  const paymentId = randomUUID();
+  assert.equal(projects.completeDemoPayment({
+    projectId: project.id, userId: user.id, rewardId: reward.id, quotedAmount: reward.amount, paymentId,
+  }), "paid");
   const projectForm = new FormData();
   for (const [key, value] of Object.entries({
     _csrf: csrf(page.text),
@@ -156,7 +162,7 @@ test("admin can fully edit project fields and replace a user's password", async 
     status: "closed",
     featured: "1",
     rewards: JSON.stringify([
-      { amount: 800, title: "Звёздный участник", description: "Доступ к материалам проекта.", estimated_delivery: "После релиза" },
+      { id: reward.id, amount: 800, title: "Звёздный участник", description: "Доступ к материалам проекта.", estimated_delivery: "После релиза" },
       { amount: 2400, title: "Хранитель", description: "Доступ и имя в благодарностях.", estimated_delivery: "Декабрь 2027" },
     ]),
   })) projectForm.append(key, String(value));
@@ -171,13 +177,20 @@ test("admin can fully edit project fields and replace a user's password", async 
   const updated = projects.getProjectBySlug("admin-edited-world");
   assert.equal(updated.title, "Изменённый проект");
   assert.equal(updated.goal_amount, 100000);
-  assert.equal(updated.pledged_amount, 0);
-  assert.equal(updated.backers_count, 0);
+  assert.equal(updated.pledged_amount, reward.amount);
+  assert.equal(updated.backers_count, 1);
   assert.equal(updated.status, "closed");
   assert.equal(updated.featured, 1);
   assert.equal(updated.owner_id, null);
   assert.ok(updated.image_url.startsWith("/uploads/"));
   assert.deepEqual(updated.rewards.map((reward) => reward.amount), [800, 2400]);
+  assert.equal(updated.rewards[0].id, reward.id);
+  assert.notEqual(updated.rewards[1].id, project.rewards[1].id);
+  assert.deepEqual(projects.getDemoPayment(project.id, user.id, paymentId), { amount: reward.amount, reward_title: reward.title });
+  projects.updateProjectStatus(project.id, "active");
+  assert.equal(projects.completeDemoPayment({
+    projectId: project.id, userId: user.id, rewardId: reward.id, quotedAmount: 800, paymentId: randomUUID(),
+  }), "already_purchased");
   await removeImage(path.basename(updated.image_url));
 
   const userForm = await admin("/admin");
