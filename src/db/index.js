@@ -85,6 +85,19 @@ db.exec(`
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS project_updates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL,
+    author_id INTEGER,
+    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 100),
+    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 3000),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_project_updates_feed ON project_updates(project_id, created_at DESC, id DESC);
+  CREATE INDEX IF NOT EXISTS idx_project_updates_author ON project_updates(author_id);
   CREATE INDEX IF NOT EXISTS idx_projects_category ON projects(category_id);
   CREATE INDEX IF NOT EXISTS idx_projects_status_created ON projects(status, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_projects_featured ON projects(featured, status);

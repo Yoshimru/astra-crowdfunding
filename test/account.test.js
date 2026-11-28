@@ -533,3 +533,119 @@ test("creators can publish custom rewards, with field errors preserving their dr
   assert.equal(projects.getProjectBySlug(project.slug).pledged_amount, 750);
   assert.equal((await creator(selectionUrl)).status, 409);
 });
+
+async function registerUpdateUser(slug, role) {
+  const browser = browserSession();
+  const email = `${slug}@astra.local`;
+  const displayName = `Автор ${slug}`;
+  const form = await browser("/register");
+  const registration = await browser("/register", { ...credentials, email, displayName, _csrf: csrf(form.html) });
+  assert.equal(registration.status, 303);
+  const { id } = users.getUserWithPasswordByEmail(email);
+  if (role === "creator") users.promoteToCreator(id);
+  return { browser, id, displayName };
+}
+
+function createUpdateProject(slug, ownerId) {
+  return projects.createProject({
+    slug, ownerId, categoryId: projects.getCategories()[0].id,
+    title: `Проект ${slug}`, subtitle: "Творческий проект",
+    excerpt: "Тестовая кампания с обновлениями.", description: "Здесь автор делится новостями проекта.",
+    platform: "PC", imageUrl: "/images/creative-placeholder", heroImageUrl: "/images/creative-placeholder", goalAmount: 50000,
+  });
+}
+
+test("a project owner can publish public updates from the profile and visitors can browse them newest first", async () => {
+  const creator = await registerUpdateUser("updates-owner", "creator");
+  const project = createUpdateProject("update-journal", creator.id);
+  const url = `/projects/${project.slug}`;
+  const guest = browserSession();
+  const empty = await guest(url);
+  assert.match(empty.html, /Автор ещё не публиковал обновлений/);
+  assert.match(empty.html, /href="#updates"/);
+  assert.doesNotMatch(empty.html, /name="updateBody"/);
+
+  const profile = await creator.browser("/profile");
+  assert.ok(profile.html.includes(`href="${url}#write-update"`));
+  const detail = await creator.browser(url);
+  assert.equal(detail.headers.get("cache-control"), "private, no-store");
+  assert.ok(detail.html.includes(`action="${url}/updates#write-update" method="post"`));
+  const _csrf = csrf(detail.html);
+
+  const oldUpdate = await creator.browser(`${url}/updates`, {
+    _csrf, updateTitle: "  Первые новости  ", updateBody: "  Строка один.\r\nСтрока два.  ", authorId: "1",
+  });
+  assert.equal(oldUpdate.status, 303);
+  const oldId = Number(oldUpdate.location.split("#update-")[1]);
+  assert.ok(oldId > 0);
+  assert.deepEqual(db.prepare("SELECT author_id, title, body FROM project_updates WHERE id = ?").get(oldId), {
+    author_id: creator.id, title: "Первые новости", body: "Строка один.\nСтрока два.",
+  });
+
+  db.prepare("UPDATE projects SET status = 'closed' WHERE id = ?").run(project.id);
+  for (const n of [2, 3, 4, 5]) {
+    assert.equal((await creator.browser(`${url}/updates`, { _csrf, updateTitle: `Новости №${n}`, updateBody: "Работа продолжается." })).status, 303);
+  }
+  const latest = await creator.browser(`${url}/updates`, {
+    _csrf, updateTitle: "  Новое <издание> ", updateBody: "Сравнение: 5 > 3 & 2 < 4.",
+  });
+  assert.equal(latest.status, 303);
+  assert.match(latest.location, /^\/projects\/update-journal#update-\d+$/);
+
+  const publicPage = await guest(url);
+  assert.equal(publicPage.status, 200);
+  assert.match(publicPage.html, /Обновления от автора/);
+  assert.match(publicPage.html, /Новое &lt;издание&gt;/);
+  assert.match(publicPage.html, /Сравнение: 5 &gt; 3 &amp; 2 &lt; 4\./);
+  assert.match(publicPage.html, /<time datetime="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ">/);
+  assert.ok(publicPage.html.includes(creator.displayName));
+  assert.ok(publicPage.html.includes(`id="${latest.location.split("#")[1]}"`));
+  assert.doesNotMatch(publicPage.html, /name="updateBody"|Первые новости/);
+  assert.equal((publicPage.html.match(/class="project-update"/g) || []).length, 5);
+  assert.ok(publicPage.html.indexOf("Новое &lt;издание&gt;") < publicPage.html.indexOf("Новости №5"));
+  assert.match(publicPage.html, /href="\?updatesPage=2#updates">Старее/);
+  assert.match(publicPage.html, /Страница 1 из 2/);
+
+  const older = await guest(`${url}?updatesPage=2`);
+  assert.match(older.html, /Первые новости/);
+  assert.match(older.html, /Строка один\.\nСтрока два\./);
+  assert.match(older.html, /href="\?updatesPage=1#updates">Новее/);
+  assert.doesNotMatch(older.html, /Новое &lt;издание&gt;/);
+  assert.match((await guest(`${url}?updatesPage=999`)).html, /Страница 2 из 2/);
+  assert.match((await guest(`${url}?updatesPage=-1`)).html, /Страница 1 из 2/);
+  assert.doesNotMatch((await guest("/projects/whale-post")).html, /Новости №5|Первые новости/);
+});
+
+test("update publishing checks CSRF, project ownership, role, status and input on the server", async () => {
+  const owner = await registerUpdateUser("updates-rights", "creator");
+  const outsider = await registerUpdateUser("updates-outsider", "creator");
+  const project = createUpdateProject("protected-journal", owner.id);
+  const url = `/projects/${project.slug}`;
+  const postUrl = `${url}/updates`;
+  const fields = { updateTitle: "Новости проекта", updateBody: "Первый этап завершён." };
+  const ownerToken = csrf((await owner.browser(url)).html);
+  const outsiderPage = await outsider.browser(url);
+  assert.doesNotMatch(outsiderPage.html, /name="updateTitle"/);
+  assert.equal((await outsider.browser(postUrl, { ...fields, _csrf: csrf(outsiderPage.html), authorId: String(owner.id) })).status, 403);
+  assert.equal((await owner.browser(postUrl, { ...fields, _csrf: "bad-token" })).status, 403);
+  const guest = browserSession();
+  assert.equal((await guest(postUrl, { ...fields, _csrf: csrf((await guest("/login")).html) })).status, 403);
+
+  const invalid = await owner.browser(postUrl, { _csrf: ownerToken, updateTitle: " ", updateBody: "Черновик ответа" });
+  assert.equal(invalid.status, 422);
+  assert.match(invalid.html, /href="#updateTitle"/);
+  assert.match(invalid.html, /Черновик ответа<\/textarea>/);
+  assert.match(invalid.html, /id="updateTitle"[^>]*aria-invalid="true"/);
+  const tooLong = await owner.browser(postUrl, { _csrf: ownerToken, updateTitle: "а".repeat(101), updateBody: "я".repeat(3001) });
+  assert.equal(tooLong.status, 422);
+  assert.match(tooLong.html, /href="#updateTitle"/);
+  assert.match(tooLong.html, /href="#updateBody"/);
+
+  db.prepare("UPDATE users SET role = 'user' WHERE id = ?").run(owner.id);
+  assert.equal((await owner.browser(postUrl, { ...fields, _csrf: ownerToken })).status, 403);
+  users.promoteToCreator(owner.id);
+  db.prepare("UPDATE projects SET status = 'draft' WHERE id = ?").run(project.id);
+  assert.equal((await owner.browser(postUrl, { ...fields, _csrf: ownerToken })).status, 403);
+  assert.doesNotMatch((await owner.browser(url)).html, /id="updates"|name="updateBody"/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS total FROM project_updates WHERE project_id = ?").get(project.id).total, 0);
+});

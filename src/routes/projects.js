@@ -2,11 +2,14 @@ const express = require("express");
 const { createHmac, randomBytes, randomUUID, timingSafeEqual } = require("node:crypto");
 const AppError = require("../errors/AppError");
 const repository = require("../repositories/projectRepository");
+const updatesRepository = require("../repositories/projectUpdateRepository");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 const paymentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const quoteSecret = process.env.SESSION_SECRET || randomBytes(32);
+const updateDateFormatter = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: "UTC" });
+const updateLimits = { title: 100, body: 3000 };
 
 function positiveInteger(value) {
   if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return null;
@@ -86,10 +89,15 @@ router.get("/", (req, res) => {
   });
 });
 
-router.get("/:slug", loadProject, (req, res) => {
+function canPublishUpdate(project, user) {
+  return Boolean(user && user.id === project.owner_id && ["creator", "admin"].includes(user.role) && project.status !== "draft");
+}
+
+function renderProject(req, res, { updateValues = {}, updateErrors = {} } = {}) {
   const { project } = res.locals;
   const userId = req.session.userId;
   if (userId) res.set("Cache-Control", "private, no-store");
+  const updates = project.status === "draft" ? null : updatesRepository.getUpdatePage(project.id, positiveInteger(req.query.updatesPage) || 1);
   return res.render("pages/project-detail", {
     title: project.title,
     description: project.excerpt,
@@ -97,7 +105,36 @@ router.get("/:slug", loadProject, (req, res) => {
     created: req.query.created === "1",
     canBack: repository.isFundingOpen(project),
     purchasedRewards: userId ? repository.getDemoRewardPurchases(project.id, userId) : new Map(),
+    updates,
+    canWriteUpdate: canPublishUpdate(project, res.locals.currentUser),
+    updateValues,
+    updateErrors,
+    updateLimits,
+    updateDateFormatter,
   });
+}
+
+router.get("/:slug", loadProject, (req, res) => renderProject(req, res));
+
+router.post("/:slug/updates", privatePage, loadProject, (req, res, next) => {
+  const { project, currentUser } = res.locals;
+  const forbidden = () => next(new AppError("Публиковать обновления может только автор этого проекта. Проект не должен быть черновиком.", 403, "PROJECT_UPDATE_FORBIDDEN"));
+  if (!canPublishUpdate(project, currentUser)) return forbidden();
+
+  const title = typeof req.body?.updateTitle === "string" ? req.body.updateTitle.trim() : "";
+  const body = typeof req.body?.updateBody === "string" ? req.body.updateBody.replace(/\r\n?/g, "\n").trim() : "";
+  const updateErrors = {};
+  if (!title || title.length > updateLimits.title || /[\r\n\0]/.test(title)) {
+    updateErrors.updateTitle = `Введите заголовок в одну строку (до ${updateLimits.title} символов).`;
+  }
+  if (!body || body.length > updateLimits.body || body.includes("\0")) {
+    updateErrors.updateBody = `Введите текст обновления (до ${updateLimits.body} символов).`;
+  }
+  if (Object.keys(updateErrors).length) return renderProject(req, res.status(422), { updateValues: { title, body }, updateErrors });
+
+  const entry = updatesRepository.publishUpdate({ projectId: project.id, authorId: currentUser.id, title, body });
+  if (!entry) return forbidden();
+  return res.redirect(303, `/projects/${project.slug}#update-${entry.id}`);
 });
 
 router.get("/:slug/checkout", privatePage, requireAuth, loadProject, (req, res) => {

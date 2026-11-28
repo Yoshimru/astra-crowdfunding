@@ -1763,7 +1763,7 @@ a {
 .back-link { display: inline-block; margin-bottom: 44px; color: var(--gold-bright); font-size: 0.72rem; }
 .project-detail-heading h1 { max-width: 900px; margin: 0 0 12px; font-family: var(--font-display); font-size: clamp(4.3rem, 9vw, 9rem); font-weight: 600; line-height: 0.78; letter-spacing: -0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
 .project-detail-heading > p:not(.eyebrow) { margin: 0; color: var(--ivory); font-size: 1rem; }
-.project-rewards-link { margin-top: var(--space-6); }
+.project-detail-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: var(--space-6); }
 
 .notice {
   display: flex;
@@ -1809,6 +1809,33 @@ a {
 .reward-card .reward-purchase-status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--success); font-weight: 600; }
 .reward-purchase-status svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
 .reward-card .reward-receipt { min-height: 44px; font-size: 0.75rem; }
+
+/* Project updates */
+html:has(.project-updates :target) { scroll-behavior: auto; }
+.project-detail-layout--with-updates { row-gap: clamp(36px, 5vw, 64px); }
+.project-updates { min-width: 0; padding-top: var(--space-5); border-top: 1px solid var(--border-soft); }
+.project-updates-heading { margin-bottom: var(--space-5); }
+.project-updates-heading .eyebrow { margin-bottom: 8px; }
+.project-updates-heading h2 { margin: 0; font-family: var(--font-display); font-size: clamp(2.3rem, 4vw, 3.8rem); line-height: 1; }
+.project-update-form, .project-update, .project-update-empty { padding: clamp(16px, 3vw, 26px); border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--surface-recessed); }
+.project-update-form { margin-bottom: var(--space-5); background: var(--surface); }
+.project-update-form h3, .project-update h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2rem); line-height: 1.1; overflow-wrap: anywhere; }
+.project-update-form > p { margin: 8px 0 var(--space-4); color: var(--muted); }
+.project-update-form :is(input:not([type="hidden"]), textarea) { width: 100%; min-height: 48px; padding: 12px 14px; color: var(--ivory); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface-recessed); font: inherit; }
+.project-update-form textarea { min-height: 128px; }
+.project-update-form :is(input, textarea)[aria-invalid="true"] { border-color: var(--error); }
+.project-update-feed { display: grid; gap: var(--space-3); }
+.project-update:target { border-color: var(--gold); }
+.project-update-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.project-update-meta time { color: var(--gold-bright); }
+.project-update-body { margin: 14px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-update-empty { margin: 0; color: var(--muted); }
+.project-updates-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: var(--space-4); color: var(--muted); font-size: 0.8125rem; }
+
+@media (min-width: 901px) {
+  .project-detail-layout--with-updates > .funding-sidebar { grid-column: 2; grid-row: 1 / span 2; }
+  .project-updates { grid-column: 1; }
+}
 
 /* Demo checkout */
 .checkout-main {
@@ -2467,6 +2494,7 @@ a {
 .profile-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .profile-project-item { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
 .profile-project-item .project-card { width: 100%; flex: 1; }
+.profile-project-update { margin-top: var(--space-3); }
 .profile-project-status { display: inline-flex; min-height: 26px; padding: 4px 9px; margin: 0 0 10px; align-items: center; gap: 7px; color: var(--muted); font-size: 0.6875rem; line-height: 1.4; border: 1px solid var(--border-soft); border-radius: 20px; background: var(--surface-recessed); }
 .profile-project-status::before { width: 5px; height: 5px; content: ""; flex: 0 0 auto; border-radius: 50%; background: var(--gold); }
 .profile-empty { display: flex; min-height: 430px; padding: 38px 30px; align-items: center; flex-direction: column; text-align: center; border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: radial-gradient(ellipse at 50% 20%, rgba(53, 106, 78, 0.15), transparent 60%), var(--surface-recessed); }

@@ -12,8 +12,11 @@
       <p class="eyebrow"><%= project.platform %></p>
       <h1><%= project.title %></h1>
       <p><%= project.subtitle %></p>
-      <% if (canBack && project.rewards.length) { %>
-        <a class="button button-gold project-rewards-link" href="#rewards">К наградам <svg aria-hidden="true"><use href="#icon-chevron" /></svg></a>
+      <% if (updates || (canBack && project.rewards.length)) { %>
+        <div class="project-detail-actions">
+          <% if (canBack && project.rewards.length) { %><a class="button button-gold" href="#rewards">К наградам <svg aria-hidden="true"><use href="#icon-chevron" /></svg></a><% } %>
+          <% if (updates) { %><a class="button button-outline" href="#updates">Обновления <svg aria-hidden="true"><use href="#icon-chevron" /></svg></a><% } %>
+        </div>
       <% } %>
     </div>
   </section>
@@ -22,7 +25,7 @@
     <div class="container">
       <% if (created) { %><div class="notice success" role="status"><svg aria-hidden="true"><use href="#icon-check" /></svg><div><strong>Проект опубликован</strong><p>Он уже появился в каталоге ASTRA.</p></div></div><% } %>
 
-      <div class="project-detail-layout">
+      <div class="project-detail-layout<%= updates ? ' project-detail-layout--with-updates' : '' %>">
         <article class="project-story reveal">
           <p class="eyebrow">О проекте</p>
           <h2>История проекта</h2>
@@ -64,6 +67,7 @@
             <% }) %>
           </section>
         </aside>
+        <% if (updates) { %><%- include("../partials/project-updates") %><% } %>
       </div>
     </div>
   </section>

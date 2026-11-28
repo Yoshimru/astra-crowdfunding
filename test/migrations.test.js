@@ -93,6 +93,26 @@ function insertFixture(project, { ownerId = null, hero = project.cover, ...overr
   return lastInsertRowid;
 }
 
+test("existing databases gain an update feed without losing their projects or posts on restart", () => {
+  startLegacyFixture("project-updates.sqlite");
+  const authorId = db.prepare("INSERT INTO users (display_name, email, password_hash, role) VALUES (?, ?, ?, 'creator')")
+    .run("Писатель", "migration-author@astra.local", "test-hash").lastInsertRowid;
+  const projectId = insertFixture({ ...comic, slug: "journal-migration" }, { ownerId: authorId });
+  db.exec("DROP TABLE project_updates");
+  restartDatabase();
+  assert.equal(getProject("journal-migration").id, projectId);
+  assert.equal(getRewards(projectId).length, comic.rewards.length);
+  db.prepare("INSERT INTO project_updates (project_id, author_id, title, body) VALUES (?, ?, ?, ?)")
+    .run(projectId, authorId, "Новый выпуск", "Иллюстрации готовы.");
+  restartDatabase();
+  const readUpdate = db.prepare("SELECT author_id, title FROM project_updates WHERE project_id = ?");
+  assert.deepEqual(readUpdate.get(projectId), { author_id: authorId, title: "Новый выпуск" });
+  db.prepare("DELETE FROM users WHERE id = ?").run(authorId);
+  assert.deepEqual(readUpdate.get(projectId), { author_id: null, title: "Новый выпуск" });
+  db.prepare("DELETE FROM projects WHERE id = ?").run(projectId);
+  assert.equal(readUpdate.get(projectId), undefined);
+});
+
 test("upgrading the original database removes unused stock demos without deleting legacy contributions", () => {
   const userId = startLegacyFixture("original.sqlite");
   const removedId = insertFixture(action);

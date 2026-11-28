@@ -1,0 +1,52 @@
+<section class="project-updates" aria-labelledby="updates">
+  <header class="project-updates-heading">
+    <p class="eyebrow">Дневник проекта</p>
+    <h2 id="updates" tabindex="-1">Обновления от автора</h2>
+  </header>
+
+  <% if (canWriteUpdate) { %>
+    <form class="project-update-form" action="/projects/<%= project.slug %>/updates#write-update" method="post" aria-labelledby="write-update">
+      <h3 id="write-update" tabindex="-1">Написать обновление</h3>
+      <p>Расскажите, что изменилось в проекте. Запись будет видна всем посетителям.</p>
+      <%- include("form-errors", { fieldErrors: updateErrors }) %>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <div class="field">
+        <label for="updateTitle">Заголовок</label>
+        <input id="updateTitle" name="updateTitle" required maxlength="<%= updateLimits.title %>" value="<%= updateValues.title || '' %>" aria-describedby="update-title-hint<%= updateErrors.updateTitle ? ' update-title-error' : '' %>" <% if (updateErrors.updateTitle) { %>aria-invalid="true"<% } %> />
+        <small id="update-title-hint">До <%= updateLimits.title %> символов.</small>
+        <% if (updateErrors.updateTitle) { %><small class="field-error" id="update-title-error"><%= updateErrors.updateTitle %></small><% } %>
+      </div>
+      <div class="field">
+        <label for="updateBody">Текст обновления</label>
+        <textarea id="updateBody" name="updateBody" required rows="5" maxlength="<%= updateLimits.body %>" aria-describedby="update-body-hint<%= updateErrors.updateBody ? ' update-body-error' : '' %>" <% if (updateErrors.updateBody) { %>aria-invalid="true"<% } %>><%= updateValues.body || '' %></textarea>
+        <small id="update-body-hint">До <%= updateLimits.body %> символов.</small>
+        <% if (updateErrors.updateBody) { %><small class="field-error" id="update-body-error"><%= updateErrors.updateBody %></small><% } %>
+      </div>
+      <button class="button button-gold" type="submit">Опубликовать обновление</button>
+    </form>
+  <% } %>
+
+  <% if (updates.entries.length) { %>
+    <div class="project-update-feed">
+      <% updates.entries.forEach((entry) => { %>
+        <% const timestamp = entry.created_at.replace(' ', 'T') + 'Z'; %>
+        <article class="project-update" id="update-<%= entry.id %>" tabindex="-1" aria-labelledby="update-title-<%= entry.id %>">
+          <header>
+            <p class="project-update-meta"><time datetime="<%= timestamp %>"><%= updateDateFormatter.format(new Date(timestamp)) %></time><span><%= entry.author_name || 'Автор проекта' %></span></p>
+            <h3 id="update-title-<%= entry.id %>"><%= entry.title %></h3>
+          </header>
+          <p class="project-update-body"><%= entry.body %></p>
+        </article>
+      <% }) %>
+    </div>
+    <% if (updates.totalPages > 1) { %>
+      <nav class="project-updates-pagination" aria-label="Страницы обновлений">
+        <% if (updates.currentPage > 1) { %><a class="button button-outline" href="?updatesPage=<%= updates.currentPage - 1 %>#updates">Новее</a><% } %>
+        <span>Страница <%= updates.currentPage %> из <%= updates.totalPages %></span>
+        <% if (updates.currentPage < updates.totalPages) { %><a class="button button-outline" href="?updatesPage=<%= updates.currentPage + 1 %>#updates">Старее</a><% } %>
+      </nav>
+    <% } %>
+  <% } else { %>
+    <p class="project-update-empty">Автор ещё не публиковал обновлений.</p>
+  <% } %>
+</section>
