@@ -225,6 +225,9 @@ echo Dependencies installed successfully.
 exit /b 0
 
 :check_runtime
+rem Prefer the Node.js runtime bundled with the project, so the app can run
+rem on computers where Node.js is not installed globally.
+if exist "%~dp0runtime\node.exe" set "PATH=%~dp0runtime;%PATH%"
 rem The official installer normally uses this directory. Add it when PATH is stale.
 if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
 
